@@ -1,0 +1,22 @@
+name: Publish validated Leves 0.1.0.1
+on:
+  push:
+    branches: [work/package-leves-0.1.0.1]
+permissions:
+  contents: write
+concurrency:
+  group: sentinel-leves-0.1.0.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'MarshalTitan/SentinelLeves'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify local build and publish immutable release ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./release/Publish-0.1.0.1.ps1
