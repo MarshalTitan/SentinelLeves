@@ -4,7 +4,7 @@ Sentinel Leves is a Dalamud plugin for selected battleleves offered by Rurubana 
 
 ## Install
 
-Add the [MarshalTitan Sentinel repository](https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json) in Dalamud under **Settings  Experimental  Custom Plugin Repositories**. If you already use the Sentinel repository, open `/xlplugins`, search for **Sentinel Leves**, and install it.
+Add the [MarshalTitan Sentinel repository](https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json) in Dalamud under **Settings → Experimental → Custom Plugin Repositories**. If you already use the Sentinel repository, open `/xlplugins`, search for **Sentinel Leves**, and install it.
 
 ## First run
 
