@@ -1,6 +1,6 @@
 # Sentinel Leves
 
-Sentinel Leves runs selected battleleves offered by Rurubana in Camp Bluefog, Northern Thanalan. Version 0.1.1.1 adjusts Machinist range and item use in Don’t Forget to Cry. In-game verification is pending.
+Sentinel Leves runs selected battleleves offered by Rurubana in Camp Bluefog, Northern Thanalan. Version 0.1.1.2 handles Necrologos ambushes and resumes after manual input. In-game verification is pending.
 
 ## Install or update
 
@@ -10,15 +10,25 @@ Use the [MarshalTitan Sentinel catalog](https://raw.githubusercontent.com/Marsha
 
 1. Load vnavmesh. Enable TextAdvance to advance NPC conversations automatically. Without it, advance ordinary dialogue yourself.
 2. At Rurubana, choose the four-leve shortcut. Set **Run reward limit** to **4** and choose **Auto-attack**. Set the desired difficulty from +0 to +4. Ground movement is sufficient for this test.
-3. Press Start. The plugin checks the journal after each pickup. It takes available selected titles up to the reward limit, free journal slots and spendable allowances. It declines the game’s return offer between objectives and accepts after the last leve. It then claims the batch and repeats until a limit is reached or no selected offers remain.
-4. If the run stops, check **Diagnostics**. Resolve unrelated windows before restarting. Start can resume a selected active leve or a batch in the journal. A reward counts when its own completion action and journal removal are observed.
+3. Press Start. The plugin checks the journal after each pickup. It takes available selected titles up to the reward limit, free journal slots and spendable allowances. It declines the game’s return offer between objectives and accepts after the last leve. It then claims the batch and repeats until it reaches your reward limit or you press Stop.
+4. Check **Diagnostics** if the run is waiting. Resolve unrelated windows in game. Start can resume a selected active leve or a batch in the journal. A reward counts when its own completion action and journal removal are observed.
 
 **Run reward limit** sets the maximum number of turn-ins across a run. **Allowances to save** sets the amount to leave unused. With 51 available and 4 saved, 47 new pickups are possible before any allowance regeneration. Already accepted leves cost no additional allowance.
 
-**Auto-attack** targets matching marked enemies. Machinist stops at a gap of 25 yalms or fires from the current position if closer. If the target takes no damage for six seconds, Sentinel tries a shorter range. **BossMod** uses a named rotation preset with automatic targeting and AI positioning off. An empty preset falls back to normal auto-attack. **Manual** waits for the player to fight. Disable competing movement and targeting automation before starting.
+## Taking control during a run
+
+Move or attack whenever you need to. Sentinel releases its path and waits about one second after movement or 2.8 seconds after a manual attack or target change. It then rechecks the leve and plans from your current position. The batch and reward counter stay intact.
+
+**Waiting** keeps your run open. At the allowance reserve or with a full journal, Sentinel waits for capacity. If no selected offers are available, it checks again once a minute. It also waits during loading, defeat, unexpected prompts or travel outside the leve territory. It will only resume on the character who started the run. Stop remains available while waiting. Use it before leaving the game unattended. A plugin reload ends the current session.
+
+## Necrologos and combat
+
+During **Necrologos: Pale Oblation**, Sentinel can recognize the Butcher Basilisk, Hungry Dreadwolf and Void Slave by their attack on you, their presence on your enemy list or a new hostile spawn near a parchment you just used. It checks leve identity and excludes FATE enemies. Diagnostics shows the latest matching enemy ID and the reason for the decision.
+
+**Auto-attack** targets matching leve enemies. Machinist stops at a gap of 25 yalms or fires from the current position if closer. If the target takes no damage for six seconds, Sentinel tries a shorter range. **BossMod** uses a named rotation preset with automatic targeting and AI positioning off. An empty preset falls back to normal auto-attack. **Manual** waits for the player to fight. Disable competing movement and targeting automation before starting.
 
 ## Don’t Forget to Cry
 
-Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. Three unconfirmed item attempts stop the run with a diagnostic message.
+Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. After three unconfirmed item attempts, item use waits for you to resolve the location manually.
 
-[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.1)
+[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.2)
