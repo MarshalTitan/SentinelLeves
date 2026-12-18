@@ -5,15 +5,15 @@
     "Punchline": "Run selected battleleves in batches.",
     "Description": "Pick up selected Rurubana battleleves together, use vnavmesh and auto-attack or an optional BossMod preset, then return for rewards.",
     "InternalName": "SentinelLeves",
-    "AssemblyVersion": "0.1.1.3",
-    "TestingAssemblyVersion": "0.1.1.3",
+    "AssemblyVersion": "0.1.1.4",
+    "TestingAssemblyVersion": "0.1.1.4",
     "DalamudApiLevel": 15,
     "TestingDalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/MarshalTitan/SentinelLeves",
-    "DownloadLinkInstall": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.1.1.3/SentinelLeves.zip",
-    "DownloadLinkUpdate": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.1.1.3/SentinelLeves.zip",
-    "DownloadLinkTesting": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.1.1.3/SentinelLeves.zip",
+    "DownloadLinkInstall": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.1.1.4/SentinelLeves.zip",
+    "DownloadLinkUpdate": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.1.1.4/SentinelLeves.zip",
+    "DownloadLinkTesting": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.1.1.4/SentinelLeves.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
     "IsAvailableForTesting": true,
@@ -23,7 +23,7 @@
       "battleleves"
     ],
     "DownloadCount": 0,
-    "LastUpdate": 1797495897,
+    "LastUpdate": 1797635803,
     "IconUrl": "https://raw.githubusercontent.com/MarshalTitan/SentinelLeves/main/assets/leves-crest.png"
   }
 ]

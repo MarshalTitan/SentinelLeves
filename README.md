@@ -1,6 +1,6 @@
 # Sentinel Leves
 
-Sentinel Leves runs selected battleleves offered by Rurubana in Camp Bluefog, Northern Thanalan. Version 0.1.1.3 prioritizes monsters attacking you, including the wanted target Fernehalwes. In-game verification is pending.
+Sentinel Leves runs selected battleleves offered by Rurubana in Camp Bluefog, Northern Thanalan. Version 0.1.1.4 adds Modern 3 / Obsidian and an adjustable text size. Choose Obsidian or Modern 2 under **Settings**. Self-defense and the wanted target Fernehalwes retain the changes from 0.1.1.3. In-game verification is pending.
 
 ## Install or update
 
@@ -33,4 +33,4 @@ On any active battleleve, an enemy targeting you in combat or casting at you tak
 
 Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. After three unconfirmed item attempts, item use waits for you to resolve the location manually.
 
-[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.3)
+[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.4)
