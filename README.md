@@ -2,6 +2,8 @@
 
 Sentinel Leves runs selected battleleves offered by Rurubana in Camp Bluefog, Northern Thanalan.
 
+Sentinel Leves 0.1.1.8 connects the shared window controls to **Sentinel Hub → Appearance → Theme Manager**. The local theme remains available when Hub is closed or disabled. The package updates the shared Core libraries and version metadata. The 0.1.1.7 gameplay methods are unchanged. Supervised in-game appearance checks remain pending.
+
 Sentinel Leves 0.1.1.7 displays MTitan as the author in Dalamud. Gameplay, preferences and the Obsidian icon are unchanged.
 
 Sentinel Leves 0.1.1.6 updates the installer and bundled icon to the shared Obsidian shield. Existing preferences and gameplay behavior are unchanged.
@@ -41,4 +43,4 @@ On any active battleleve, an enemy targeting you in combat or casting at you tak
 
 Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. After three unconfirmed item attempts, item use waits for you to resolve the location manually.
 
-[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.7)
+[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.8)
