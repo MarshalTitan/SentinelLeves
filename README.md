@@ -1,6 +1,36 @@
 # Sentinel Leves
 
-Sentinel Leves runs selected battleleves offered by Rurubana in Camp Bluefog, Northern Thanalan.
+Sentinel Leves 0.2.0.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+
+## Worldwide coverage
+
+[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.2.0.0)
+
+| Leve type | Named entries | Implemented, awaiting live testing | Partial |
+| --- | ---: | ---: | ---: |
+| Battlecraft | 191 | 110 | 81 |
+| Grand Company | 66 | 16 | 50 |
+| Tradecraft | 1,120 | 1,000 | 120 |
+| Fieldcraft including Fisher | 380 | 335 | 45 |
+| Total | 1,757 | 1,461 | 296 |
+
+No newly added route has a verified in-game completion. These counts reflect the installed sheets used for development. Availability changes with the job, rank, unlocks, level, allowances, journal capacity and current NPC rotation. The game determines actual rewards and currently offered leves. Entries with variable XP or gil do not match positive reward minimums.
+
+- Implemented battle routes use the existing combat workflow for confirmed titles, objectives and rewards. Extra handlers cover drops, objects, parchment and bait. Grand Company automation covers interception. Escort, defense, weakening and other unsupported field objectives require manual help.
+- Miner and botanist routes use leve-specific gathering points and item slots. Fisher and tradecraft use the delivery workflow. For Fisher, supply the fish before starting. Orders can select HQ items and repeat hand-ins when enabled. Handle any unidentified prompt or incompatible item request manually.
+- All 180 large-scale entries are partial. The menu may require manual selection. Check the exact title and 10-allowance cost. Partial entries can spend allowances if pickup succeeds. Remain available to finish their outstanding steps.
+- All new routes require supervised testing. Local checks exercised the data joins, item counts, node mapping, queue limits and persistence, and 252 simulated field runs with and without receipt confirmation.
+
+## Using the worldwide queue
+
+1. Search **Browser** by assignment, item, objective or issuer. Use **Filters** for the expansion, zone, job, cost, rewards and eligibility. Select **Add to queue** for each chosen entry. **Start this leve** replaces the selection with a single run.
+2. In **Queue**, reorder entries or repeat individual rows. In **Limits & presets** set the allowance reserve, spending limit, level, achievement or completed journal entry target. Zero disables a limit. Review any preset before starting. Saved character queues return paused after a reload.
+3. Enable paid teleports and set a maximum fare if desired. Movement needs vnavmesh. The flight, combat and optional BossMod settings are shared with local batches. Certain district transfers also need Lifestream. Travel manually when there is no suitable route.
+4. **Start queue** checks eligibility and routes to the issuer. For a missing offer, check the NPC category or choose **Skip current leve** after closing dialogue. A skipped entry earns no credit. A defeat waits for revival. Select **Pause** or **Stop** to take control. `/sentinelleves stop` also stops the run.
+5. Delivery stock checks use carried items. **Check storage** reads the optional Sentinel Inventory observations. Retrieve stored items manually. **Open Workshop** prepares a draft. To automate eligible missing crafts, enable order creation in Leves and allow Leves orders in Workshop's Plugins page. Workshop must have an empty queue. A submitted order is managed separately in Workshop and can consume materials. Leves rechecks actual inventory before travel.
+6. Hub can read the queue and use Start, Pause, Resume and Stop. Hub is optional. The existing local batch controls remain available without it.
+
+## Earlier versions
 
 Sentinel Leves 0.1.1.8 connects the shared window controls to **Sentinel Hub → Appearance → Theme Manager**. The local theme remains available when Hub is closed or disabled. The package updates the shared Core libraries and version metadata. The 0.1.1.7 gameplay methods are unchanged. Supervised in-game appearance checks remain pending.
 
@@ -16,9 +46,9 @@ Version 0.1.1.4 adds Modern 3 / Obsidian and an adjustable text size. Choose Obs
 
 Use the [MarshalTitan Sentinel catalog](https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json) in Dalamud under **Settings → Experimental → Custom Plugin Repositories**. Open `/xlplugins` and install or update **Sentinel Leves**. Open it with `/sentinelleves`. Stop with the Stop button or `/sentinelleves stop`.
 
-## Try one batch
+## Try one local battle batch
 
-1. Load vnavmesh. Enable TextAdvance to advance NPC conversations automatically. Without it, advance ordinary dialogue yourself.
+1. Select **Local battle batches**. Load vnavmesh. Enable TextAdvance to advance NPC conversations automatically. Without it, advance ordinary dialogue yourself.
 2. At Rurubana, choose the four-leve shortcut. Set **Run reward limit** to **4** and choose **Auto-attack**. Set the desired difficulty from +0 to +4. Ground movement is sufficient for this test.
 3. Press Start. The plugin checks the journal after each pickup. It takes available selected titles up to the reward limit, free journal slots and spendable allowances. It declines the game’s return offer between objectives and accepts after the last leve. It then claims the batch and repeats until it reaches your reward limit or you press Stop.
 4. Check **Diagnostics** if the run is waiting. Resolve unrelated windows in game. Start can resume a selected active leve or a batch in the journal. A reward counts when its own completion action and journal removal are observed.
@@ -43,4 +73,4 @@ On any active battleleve, an enemy targeting you in combat or casting at you tak
 
 Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. After three unconfirmed item attempts, item use waits for you to resolve the location manually.
 
-[Release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.8)
+[Previous release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.8)
