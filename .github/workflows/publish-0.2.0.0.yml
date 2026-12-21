@@ -1,0 +1,29 @@
+name: Publish validated Leves 0.2.0.0
+on:
+  push:
+    branches: [work/package-leves-0.2.0.0]
+permissions:
+  contents: write
+concurrency:
+  group: sentinel-leves-0.2.0.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'MarshalTitan/SentinelLeves'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify baseline, package versions, dependencies and compiled runtime methods
+        shell: pwsh
+        run: ./release/Publish-0.2.0.0.ps1
+      - name: Publish and verify immutable release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./release/Publish-0.2.0.0.ps1 -Publish
+
