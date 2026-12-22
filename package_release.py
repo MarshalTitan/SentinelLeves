@@ -50,11 +50,35 @@ def validate():
     print(NAME, VERSION, SHA, 'SHA256',sha256(OUTPUT.read_bytes()).hexdigest())
     return manifest
 
+def plugin_deps(data):
+    # MSBuild can copy transitive Dalamud libraries from the SDK. The host owns
+    # them. Only omit entries verified against those exact game API files.
+    deps = json.loads(data)
+    external = set()
+    for libraries in deps['targets'].values():
+        for key, lib in list(libraries.items()):
+            dlls = list(lib.get('runtime', {}))
+            if not dlls or all(f in APP + CORE for f in dlls):
+                continue
+            for dll in dlls:
+                sdk = Path('.sdk') / dll
+                require(Path(dll).name == dll and sdk.is_file() and dll not in APP + CORE,
+                        'Unreviewed runtime dependency ' + dll)
+            external.add(key.partition('/')[0])
+            del libraries[key]
+            deps['libraries'].pop(key, None)
+    for libraries in deps['targets'].values():
+        for lib in libraries.values():
+            for name in external:
+                lib.get('dependencies', {}).pop(name, None)
+    return (json.dumps(deps, indent=2) + '\n').encode()
+
 def pack():
     if os.getenv('GITHUB_ACTIONS'):
         require(not subprocess.check_output(['git','status','--porcelain']), 'Build changed source files')
     dest=Path('src/SentinelLeves/bin/Release/net10.0-windows')
     files = {f:(dest/f).read_bytes() for f in APP+CORE+[NAME+'.deps.json']}
+    files[NAME+'.deps.json'] = plugin_deps(files[NAME+'.deps.json'])
     for item in CORE:
         require(files[item]==(Path('.deps')/item).read_bytes(), 'Wrong Core binary')
     files[ICON] = Path(ICON).read_bytes()

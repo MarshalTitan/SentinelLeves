@@ -14,7 +14,7 @@
     <Api Condition="'$(Api)'==''">$(MSBuildThisFileDirectory)../.sdk</Api>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="$(Api)/Dalamud.dll;$(Api)/FFXIVClientStructs.dll;$(Api)/InteropGenerator.Runtime.dll;$(Api)/Lumina.dll;$(Api)/Lumina.Excel.dll;$(Api)/Dalamud.Bindings.ImGui.dll;$(Api)/HexaGen.Runtime.dll;$(Api)/CommunityToolkit.HighPerformance.dll" Private="false"/>
+    <Reference Include="$(Api)/Dalamud.dll;$(Api)/FFXIVClientStructs.dll;$(Api)/InteropGenerator.Runtime.dll;$(Api)/Lumina.dll;$(Api)/Lumina.Excel.dll;$(Api)/Dalamud.Bindings.ImGui.dll;$(Api)/HexaGen.Runtime.dll;$(Api)/CommunityToolkit.HighPerformance.dll" Private="false" ExternallyResolved="true"/>
     <Reference Include="$(Deps)/SentinelCore.dll;$(Deps)/SentinelCore.UI.dll" Private="true"/>
     <InternalsVisibleTo Include="SentinelLeves.Tests"/>
     <InternalsVisibleTo Include="SentinelLeves.World" Condition="'$(MSBuildProjectName)'!='SentinelLeves.World'"/>
