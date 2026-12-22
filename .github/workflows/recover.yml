@@ -1,0 +1,35 @@
+name: Recover owned Leves projects
+on:
+  push:
+    branches: [recovery/editable-0200]
+    paths: [.github/workflows/recover.yml]
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Extract source for the two owned assemblies only
+        run: |
+          set -euo pipefail
+          curl -sfL https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.0.0/SentinelLeves.zip -o old.zip
+          echo '56cf63d15225bde7ed96f96c6721e6bdd96e640b3d97e1c691445717c1274990  old.zip' | sha256sum -c -
+          unzip -q old.zip -d old
+          ls -lh old
+          curl -sfL https://goatcorp.github.io/dalamud-distrib/latest.zip -o sdk.zip
+          unzip -q sdk.zip -d sdk
+          dotnet tool install ilspycmd --tool-path tools --version 10.0.0.8330
+          for p in SentinelLeves SentinelLeves.World; do
+            tools/ilspycmd -p -r sdk -r old -o "projects/$p" "old/$p.dll"
+          done
+          find projects -type f -not -name '*.cs' -not -name '*.csproj' -delete
+          if grep -rilE '([a-zA-Z]:\\(users|workspace)\\|/home/|discord(app)?\.com/api/webhooks/|gh[pousr]_[[:alnum:]]{30,})' projects --include='*.cs'; then exit 1; fi
+          du -ah projects | tail -60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-csharp
+          path: projects
+          retention-days: 1
