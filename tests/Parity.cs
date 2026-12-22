@@ -313,6 +313,7 @@ internal static class Parity
             if (scenario == "active") journal[644] = "Active";
             var time = new Clock();
             var game = DispatchProxy.Create(T("ILeveClient"), typeof(LeveTestClient));
+            var confirmedIds = new List<ushort>();
             int tick = 0, defenses = 0, receiptPolls = 0, claims = 0;
             var actions = new List<string>();
             ((LeveTestClient)game).Handler = (method, args) =>
@@ -337,7 +338,7 @@ internal static class Parity
                     case "Accept": journal[Id()] = "Accepted"; break;
                     case "Initiate": journal[Id()] = "Active"; break;
                     case "Fight": journal[Id()] = "Changed"; break;
-                    case "Claim": journal.Remove(Id()); claims++; break;
+                    case "Claim": confirmedIds.Add(Id()); journal.Remove(Id()); claims++; break;
                     case "VisibleReward": return (ushort)645;
                     case "RewardObserved": return scenario != "receipt" || ++receiptPolls > 2;
                     case "SettleResult": actions.Add("return=" + args[1]); break;
@@ -373,7 +374,7 @@ internal static class Parity
                 actions.Clear();
             }
             var expected = scenario is "cancel" or "invalid" ? 0 : 2;
-            if (observer != null && (receipts.Count != expected || receipts.Distinct().Count() != expected || receipts.Contains(0)))
+            if (observer != null && (receipts.Count != expected || !receipts.SequenceEqual(confirmedIds) || receipts.Contains(0)))
                 throw new InvalidDataException("Receipt observer mismatch for " + scenario);
             if ((int)Get(workflow, "Completed")! != expected || claims != expected || (bool)Get(workflow, "Running")!)
                 throw new InvalidDataException($"Simulation failed for {scenario} after {tick} ticks: {Get(workflow, "Status")}");

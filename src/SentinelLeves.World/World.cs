@@ -500,6 +500,9 @@ public static partial class World
                 return true;
             }
             Controls();
+            if (ImGui.SmallButton("Report Issue"))
+                message = PlanningPort.Report(host.plugin, Id) ? "Review the local report in Rewind." : "Enable Sentinel Rewind to review an issue.";
+
             ImGui.Separator();
             if (ImGui.Button("Browser"))
             {
@@ -646,6 +649,7 @@ public static partial class World
 
     private static bool Match(Entry r)
     {
+        if (findMaterial != 0 && !r.Materials.Any(i => i.Id == findMaterial)) return false;
         if (!Option(0, r.Issuer?.Expansion) || !Option(1, r.Issuer?.Region) || !Option(2, r.Issuer?.Zone) || !Option(3, r.Issuer?.Npc) || !Option(4, r.Job) || !Option(7, r.Coverage))
         {
             return false;
@@ -700,6 +704,7 @@ public static partial class World
         {
             MakeFilters();
         }
+        if (findMaterial != 0) ImGui.TextDisabled($"Showing deliveries for item #{findMaterial}");
         ImGui.SetNextItemWidth(Width * 0.72f);
         if (ImGui.InputTextWithHint("##world-search", "Title, ID, NPC, item, objective or location", ref query, 120))
         {
@@ -709,6 +714,7 @@ public static partial class World
         if (ImGui.Button("Clear filters"))
         {
             Array.Clear(selected);
+            findMaterial = 0;
             query = (rewards = "");
             low = (high = (minimumXp = (minimumGil = 0)));
             ClearFilter();
@@ -1073,6 +1079,7 @@ public static partial class World
         loaded = true;
         port = new WorkflowPort(p.plugin, "SentinelLeves", Read, Control);
         native.Observation += NativeObservation;
+        planning = new PlanningPort(p.plugin, Id, Suggestions, FindDelivery, DisplaySnapshot, RestoreDisplay);
     }
 
     private static void EnsureIndex()
@@ -1100,6 +1107,8 @@ public static partial class World
         }
         native.Observation -= NativeObservation;
         SwitchLedger("");
+        planning?.Dispose();
+        planning = null;
         port?.Dispose();
         if (state.Active)
         {
@@ -1210,6 +1219,7 @@ public static partial class World
         SwitchLedger("");
         state = new State();
         owner = id;
+        findMaterial = 0;
         path = "";
         paused = false;
         phase = "Idle";
@@ -1270,6 +1280,7 @@ public static partial class World
     private static void ResetStep()
     {
         ledger.ResetTimers();
+        nextEstimate = 0;
         batch = (opening = (arrival = (receipt = (initiating = (closed = (prepared = (suspended = false)))))));
         assisted = null;
         travelAt = (nextRoute = 0L);
@@ -1372,7 +1383,7 @@ public static partial class World
     {
         bool flag = state.Active || native.Running;
         string text = (paused ? "Paused" : ((!flag) ? "Idle" : ((!native.Running) ? phase : (native.Waiting ? "Waiting" : "Running"))));
-        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), -1, "", "", !flag && IsLive && plan.Items.Count > 0 && atlas != null, flag && !paused, paused, flag);
+        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && plan.Items.Count > 0 && atlas != null, flag && !paused, paused, flag);
     }
 
     private static bool Control(string verb)
