@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using SentinelCore.Ipc;
+using SentinelCore.UI;
+
+namespace SentinelLeves;
+
+public static partial class World
+{
+    private static PlanningPort? planning;
+    private static uint findMaterial;
+    private static long nextEstimate;
+    private static int remaining = -1;
+
+    // Never send a private preset, player name, location string, or NPC dialogue.
+    // Only propose the first configured entry. Hub cannot change the active queue.
+    private static IEnumerable<ActivityOffer> Suggestions()
+    {
+        if (!IsLive || !client.Available || client.Dead || state.Active || native.Running ||
+            atlas == null || plan.Items.Count == 0 || !client.Overworld) yield break;
+        var first = plan.Order(atlas.Rows, client.Territory).FirstOrDefault();
+        if (!atlas.Rows.TryGetValue(first, out var e) || !e.Prepared) yield break;
+        bool accepted = JournalHas(first);
+        if (Blocked(e, accepted) != null || (!accepted && !plan.WithinBudget(0, e.Cost))) yield break;
+        if (plan.StopReason(0, 0, player.Level, Complete(plan.Goal)) != null) yield break;
+        double seconds = ledger.Duration(first);
+        bool timed = seconds > 0;
+        string basis = timed ? ledger.Minutes.ContainsKey(first) ? "Entered duration" : "Median receipt time" :
+            "Two-minute review only. Duration unknown";
+        string cost = accepted ? "In journal" : $"{e.Cost} allowance(s), offer unconfirmed";
+        string xp = e.Xp > 0 ? $"{e.Xp:N0} base XP" : "variable XP";
+        string gil = e.Gil > 0 ? $"{e.Gil:N0} base gil" : "variable gil";
+        yield return new ActivityOffer("Leve", timed ? e.Title : "Review " + e.Title,
+            $"{cost}. {basis}. Starting runs the configured queue.", $"{xp}, {gil}",
+            timed ? Math.Clamp((int)Math.Ceiling(seconds / 60d), 1, 1440) : 2,
+            client.Allowances >= 97 && !accepted ? 90 : 30, 60,
+            plan.Goal > 0 && e.Goals.Contains((uint)plan.Goal) ? 2 : 1,
+            e.Id, Territory: e.Issuer.Point.Territory, Job: player.ClassJob.RowId, Level: e.Level);
+    }
+
+    private static int Remaining()
+    {
+        if (!state.Active || state.Index < 0 || state.Index >= state.Queue.Count ||
+            plan.Loop || !IsLive) return -1;
+        if (Environment.TickCount64 < nextEstimate) return remaining;
+        nextEstimate = Environment.TickCount64 + 5000;
+        remaining = -1;
+        int count = state.Queue.Count - state.Index;
+        if (plan.Limit > 0) count = Math.Min(count, plan.Limit - state.Done);
+        if (count <= 0) return -1;
+        double total = 0;
+        for (int i = 0; i < count; i++)
+        {
+            double seconds = ledger.Duration(state.Queue[state.Index + i]);
+            if (seconds <= 0) return -1;
+            total += seconds;
+        }
+        return remaining = (int)Math.Ceiling(total);
+    }
+
+    private static bool FindDelivery(uint item)
+    {
+        if (item == 0 || !IsLive) return false;
+        if (atlas != null && !atlas.Rows.Values.Any(e => e.Materials.Any(i => i.Id == item)))
+            return false;
+        legacy = false;
+        host.window.page = "run";
+        host.window.OpenExpanded();
+        EnsureIndex();
+        Array.Clear(selected);
+        query = rewards = "";
+        low = high = minimumXp = minimumGil = 0;
+        findMaterial = item;
+        tab = 0;
+        ClearFilter();
+        return true;
+    }
+
+    private static string DisplaySnapshot() => JsonSerializer.Serialize(new
+    {
+        settings.WindowOpacity, settings.Design.IconRail
+    });
+
+    private static bool RestoreDisplay(string json, bool apply)
+    {
+        if (!loaded || !PreferencePart.Safe(json)) return false;
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.EnumerateObject().Count() != 2 ||
+            !root.TryGetProperty("WindowOpacity", out var alpha) || alpha.ValueKind != JsonValueKind.Number ||
+            !alpha.TryGetSingle(out float opacity) || !float.IsFinite(opacity) || opacity is < 0.1f or > 1 ||
+            !root.TryGetProperty("IconRail", out var rail) ||
+            rail.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+        if (!apply) return true;
+        var old = (settings.WindowOpacity, settings.Design.IconRail);
+        try
+        {
+            settings.WindowOpacity = opacity;
+            settings.Design.IconRail = rail.GetBoolean();
+            host.plugin.SavePluginConfig(settings);
+            return true;
+        }
+        catch
+        {
+            (settings.WindowOpacity, settings.Design.IconRail) = old;
+            return false;
+        }
+    }
+}

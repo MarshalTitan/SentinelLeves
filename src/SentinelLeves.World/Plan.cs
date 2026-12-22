@@ -16,6 +16,8 @@ internal sealed class Plan
 
     public bool AutoWorkshop;
 
+    public bool AssistPartial;
+
     public bool PreferHq = true;
 
     public int Spend;

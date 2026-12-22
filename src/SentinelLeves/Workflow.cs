@@ -6,6 +6,14 @@ namespace SentinelLeves;
 
 public sealed class Workflow(ILeveClient client, TimeProvider clock)
 {
+    // Read-only diagnostics. A consumer failure must never interrupt combat or a reward.
+    internal event Action<ushort, Phase, bool>? Observation;
+    private void Observe(Phase step, bool blocked = false)
+    {
+        try { Observation?.Invoke(route?.Id ?? 0, step, blocked); }
+        catch { /* Best-effort local history. */ }
+    }
+
     private long entered;
 
     private long? quietSince;
@@ -103,6 +111,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         {
             return false;
         }
+        Observe(Phase.Idle);
         Completed = (nextIndex = 0);
         route = null;
         pending.Clear();
@@ -242,6 +251,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
     {
         client.ReleaseControls();
         Enter(Phase.Finished, reason);
+        Observe(Phase.Finished);
     }
 
     public void Stop(string reason = "Stopped by user.")
@@ -253,6 +263,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         finally
         {
             Enter(Phase.Stopped, reason);
+            Observe(Phase.Stopped);
         }
     }
 
@@ -334,6 +345,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         }
         if (Elapsed(entered) > (double)Deadline(Phase))
         {
+            Observe(Phase, blocked: true);
             Defer("Rechecking " + route.Name + " in the journal. " + client.Detail);
             return;
         }
@@ -435,6 +447,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         };
         if (step == Step.Blocked)
         {
+            Observe(Phase, blocked: true);
             flag = journal == Journal.Missing;
             if (flag)
             {
@@ -456,6 +469,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         case Phase.ConfirmAcceptance:
         {
             pending.Add(route);
+            Observe(Phase.ConfirmAcceptance);
             pickupBudget--;
             lastReceipt = clock.GetTimestamp();
             nextIndex = (Array.IndexOf<LeveRoute>(settings.Routes, route) + 1) % settings.Routes.Length;
@@ -484,6 +498,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         case Phase.ConfirmReward:
             turnIns.RemoveAt(0);
             Completed++;
+            Observe(Phase.ConfirmReward);
             if (AwaitingReward > 0)
             {
                 Choose(turnIns[0], Phase.Reward);
@@ -534,6 +549,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
             break;
         case Step.Blocked:
             Defer(client.Detail);
+            Observe(Phase, blocked: true);
             break;
         default:
             Status = Title(Phase) + " · " + client.Detail;

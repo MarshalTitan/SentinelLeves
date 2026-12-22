@@ -14,7 +14,7 @@ foreach (var name in new[] { "Dalamud", "FFXIVClientStructs", "InteropGenerator.
 }
 foreach (var name in new[] { "SentinelCore", "SentinelCore.UI" })
     Assembly.LoadFrom(Path.Combine(stage, name + ".dll"));
-const string version = "0.2.0.0";
+var version = System.Xml.Linq.XDocument.Load("src/Directory.Build.props").Descendants("Version").Single().Value;
 var plugins = new[] { "SentinelLeves", "SentinelLeves.World" }
     .Select(name => Assembly.LoadFrom(Path.Combine(stage, name + ".dll"))).ToArray();
 if (plugins[0].GetType("SentinelLeves.Plugin", true) is not { IsPublic: true } ||

@@ -124,6 +124,8 @@ public static partial class World
 
     private static bool suspended;
 
+    private static bool assistingCombat;
+
     private static LeveRoute? assisted;
 
     private static float Size => ImGui.GetFontSize();
@@ -228,6 +230,7 @@ public static partial class World
         {
             if (now - travelAt > 60000)
             {
+                Record(state.Current, RouteOutcome.Interrupted, RoutePart.Journey);
                 Pause("Travel to " + valueOrDefault + " was not confirmed. Check the route before retrying.");
             }
             else
@@ -499,6 +502,9 @@ public static partial class World
                 return true;
             }
             Controls();
+            if (ImGui.SmallButton("Report Issue"))
+                message = PlanningPort.Report(host.plugin, Id) ? "Review the local report in Rewind." : "Enable Sentinel Rewind to review an issue.";
+
             ImGui.Separator();
             if (ImGui.Button("Browser"))
             {
@@ -523,6 +529,8 @@ public static partial class World
             {
                 tab = 3;
             }
+            if (ImGui.GetWindowWidth() > Size * 33) Row();
+            if (ImGui.Button("Efficiency")) tab = 4;
             ImGui.Separator();
             switch (tab)
             {
@@ -534,6 +542,9 @@ public static partial class World
                 break;
             case 2:
                 OptionsView();
+                break;
+            case 4:
+                DrawEfficiency();
                 break;
             default:
                 Label($"{atlas.Rows.Count:N0} named levequests · {atlas.Rows.Values.Count((Entry x) => x.Prepared)} routes implemented, awaiting testing · {atlas.Errors} unreadable records.");
@@ -640,6 +651,7 @@ public static partial class World
 
     private static bool Match(Entry r)
     {
+        if (findMaterial != 0 && !r.Materials.Any(i => i.Id == findMaterial)) return false;
         if (!Option(0, r.Issuer?.Expansion) || !Option(1, r.Issuer?.Region) || !Option(2, r.Issuer?.Zone) || !Option(3, r.Issuer?.Npc) || !Option(4, r.Job) || !Option(7, r.Coverage))
         {
             return false;
@@ -694,6 +706,7 @@ public static partial class World
         {
             MakeFilters();
         }
+        if (findMaterial != 0) ImGui.TextDisabled($"Showing deliveries for item #{findMaterial}");
         ImGui.SetNextItemWidth(Width * 0.72f);
         if (ImGui.InputTextWithHint("##world-search", "Title, ID, NPC, item, objective or location", ref query, 120))
         {
@@ -703,6 +716,7 @@ public static partial class World
         if (ImGui.Button("Clear filters"))
         {
             Array.Clear(selected);
+            findMaterial = 0;
             query = (rewards = "");
             low = (high = (minimumXp = (minimumGil = 0)));
             ClearFilter();
@@ -829,6 +843,9 @@ public static partial class World
         }
         ImGui.EndDisabled();
         Label($"#{value.Id} · {value.Title} · {value.Type} · {value.Job} · {value.Cost} allowance(s)");
+        if (ImGui.SmallButton("Compare A")) { leftRoute = value.Id; tab = 4; }
+        Row();
+        if (ImGui.SmallButton("Compare B")) { rightRoute = value.Id; tab = 4; }
         Label(value.Method);
         Label(Blocked(value, JournalHas(value.Id)) ?? (JournalHas(value.Id) ? "Already accepted." : "Eligible · current offer unconfirmed."));
         Label($"Issuer · {value.Issuer}");
@@ -845,6 +862,8 @@ public static partial class World
             }
         }
         Label(value.Task);
+        if (!value.Prepared && value.MarkedEnemies.Length > 0)
+            Label("Partial · optional marked-enemy assistance. Remain present for the objective and reward.");
         Label($"Expected · {((value.Xp == 0) ? "Variable" : value.Xp.ToString("N0"))} XP · {((value.Gil == 0) ? "Variable" : value.Gil.ToString("N0"))} gil");
         if (value.Rewards.Length > 0)
         {
@@ -911,6 +930,7 @@ public static partial class World
                 {
                     client.ReleaseControls();
                 }
+                Record(state.Current, RouteOutcome.Skipped);
                 state.Index++;
                 ResetStep();
                 if (state.Index >= state.Queue.Count)
@@ -1007,6 +1027,8 @@ public static partial class World
             Label("Zero disables a stop limit. Stops apply before the next pickup. One reward is one completed journal entry.");
             bool num2 = num | ImGui.Checkbox("Prepare all repeat deliveries", ref plan.AllDeliveries) | ImGui.Checkbox("Prefer HQ where available", ref plan.PreferHq) | ImGui.Checkbox("Order missing crafts from Workshop", ref plan.AutoWorkshop);
             Label("Automatic orders require permission in Workshop → Plugins. Orders may consume materials. Only backpack counts satisfy a delivery.");
+            num2 |= ImGui.Checkbox("Assist marked enemies on supported partial routes", ref plan.AssistPartial);
+            Label("Optional battle and company objectives only. You still handle special mechanics. Manual combat takes priority.");
             if (num2)
             {
                 Persist();
@@ -1062,6 +1084,8 @@ public static partial class World
         lease = new SentinelActivityLease("SentinelLeves");
         loaded = true;
         port = new WorkflowPort(p.plugin, "SentinelLeves", Read, Control);
+        native.Observation += NativeObservation;
+        planning = new PlanningPort(p.plugin, Id, Suggestions, FindDelivery, DisplaySnapshot, RestoreDisplay);
     }
 
     private static void EnsureIndex()
@@ -1087,6 +1111,10 @@ public static partial class World
         {
             return;
         }
+        native.Observation -= NativeObservation;
+        SwitchLedger("");
+        planning?.Dispose();
+        planning = null;
         port?.Dispose();
         if (state.Active)
         {
@@ -1194,8 +1222,10 @@ public static partial class World
             }
             lease.Release();
         }
+        SwitchLedger("");
         state = new State();
         owner = id;
+        findMaterial = 0;
         path = "";
         paused = false;
         phase = "Idle";
@@ -1208,6 +1238,7 @@ public static partial class World
         started = 0L;
         message = "Select a leve, add it to the queue and review its coverage.";
         path = Path.Combine(host.plugin.ConfigDirectory.FullName, $"LeveQueue-{owner:X16}.json");
+        SwitchLedger(path);
         if (File.Exists(path))
         {
             try
@@ -1254,8 +1285,11 @@ public static partial class World
 
     private static void ResetStep()
     {
+        ledger.ResetTimers();
+        nextEstimate = 0;
         batch = (opening = (arrival = (receipt = (initiating = (closed = (prepared = (suspended = false)))))));
         assisted = null;
+        assistingCombat = false;
         travelAt = (nextRoute = 0L);
         travelTarget = 0u;
         stockInfo = "";
@@ -1356,7 +1390,7 @@ public static partial class World
     {
         bool flag = state.Active || native.Running;
         string text = (paused ? "Paused" : ((!flag) ? "Idle" : ((!native.Running) ? phase : (native.Waiting ? "Waiting" : "Running"))));
-        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), -1, "", "", !flag && IsLive && plan.Items.Count > 0 && atlas != null, flag && !paused, paused, flag);
+        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && plan.Items.Count > 0 && atlas != null, flag && !paused, paused, flag);
     }
 
     private static bool Control(string verb)
@@ -1420,6 +1454,7 @@ public static partial class World
                 return paused || (state.Active && !batch);
             }
             next = tickCount + 200;
+            if (saveLedgerAt != 0 && tickCount >= saveLedgerAt) FlushLedger();
             if (owner != player.ContentId)
             {
                 LoadCharacter(player.ContentId);
@@ -1607,12 +1642,14 @@ public static partial class World
                 return;
             }
             batch = false;
+            Record(e.Id, RouteOutcome.Interrupted);
             Pause("Field run interrupted. " + native.Status);
             return;
         }
         bool flag = JournalHas(e.Id);
         if (!state.Seen && flag)
         {
+            if (!batch && opening) ledger.Begin(e.Id, now);
             state.Accepted(prepared ? e.Cost : 0);
             if (!Persist())
             {
@@ -1648,11 +1685,13 @@ public static partial class World
                     Wait(client.Detail);
                     return;
                 }
+                Record(e.Id, RouteOutcome.AssistedReward);
                 host.signals.Emit(SignalKind.LeveCompleted);
                 Advance();
             }
             else
             {
+                Record(e.Id, RouteOutcome.MissingReceipt, RoutePart.Reward);
                 Pause("Journal entry missing without a verified reward. Review before skipping.");
             }
             return;
@@ -1704,7 +1743,7 @@ public static partial class World
             object obj = assisted;
             if (obj == null)
             {
-                obj = e.Route ?? new LeveRoute(e.Id, e.Title, 0u, e.Issuer.Point, e.ObjectivePoint ?? e.Issuer.Point, e.Destination.Point, Array.Empty<uint>())
+                obj = e.Route ?? new LeveRoute(e.Id, e.Title, 0u, e.Issuer.Point, e.ObjectivePoint ?? e.Issuer.Point, e.Destination.Point, e.MarkedEnemies)
                 {
                     Category = e.Category,
                     MaxDifficulty = 0
@@ -1799,6 +1838,11 @@ public static partial class World
     private static void Assist(Entry e, LeveRoute route, long now)
     {
         Journal journal = client.ReadJournal(e.Id);
+        if (assistingCombat && journal != Journal.Active)
+        {
+            client.ReleaseControls(keepResultPrompt: true);
+            assistingCombat = false;
+        }
         if (journal == Journal.Missing)
         {
             if (!opening)
@@ -1869,6 +1913,21 @@ public static partial class World
             break;
         case Journal.Active:
         {
+            if (PartialCombat.MayEngage(plan.AssistPartial, settings.ManualCombat, e.Id,
+                route.Id, client.Territory, route.Start.Territory, e.MarkedEnemies.Length))
+            {
+                // ReadJournal already matched the active director. Only fight
+                // the selected row's nearby enemies, never patrol for a spawn.
+                assistingCombat = true;
+                var result = client.AssistMarked(route, Options(route));
+                if (result == Step.Blocked)
+                {
+                    Record(e.Id, RouteOutcome.Retry, RoutePart.Objective);
+                    Pause(client.Detail);
+                }
+                else Wait(client.Detail);
+                break;
+            }
             client.CloseActiveJournal(route);
             uint category = e.Category;
             if (category - 2 <= 1)

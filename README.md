@@ -1,10 +1,22 @@
 # Sentinel Leves
 
-Sentinel Leves 0.2.0.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+Sentinel Leves 0.2.1.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+
+## Efficiency and route assistance
+
+Open **Run → Efficiency** in the worldwide browser. Use **Compare A** and **Compare B** on individual entries to compare XP and gil per allowance or per minute. Rank by current job, level or related achievement. The allowance forecast uses the game timer and excludes future loops. The persisted queue reserve and spending limits remain independent of Hub's planning reserve.
+
+- Estimates use observed acceptance-to-receipt medians or manually entered minutes. A batch can overlap several timers. A hand-in confirms a reward, but cannot certify that the full route ran without manual help. Unknown timings and variable rewards stay unpriced.
+- Check delivery prices from Inventory and Exchange or enter a unit cost. Estimated net gil uses the first base reward and materials. Travel, quality bonuses, repeat rewards and reservations can change the result.
+- History keeps up to 1,000 local receipt, retry, interruption, skip and reported failure events per character alongside the queue. Missing receipts never count as a clear. Previously saved queues keep their schema.
+- **Limits & presets → Assist marked enemies on supported partial routes** starts disabled. It adds nearby combat assistance to eligible company defense and breakthrough objectives and eligible elimination, pursuit, wave and drop steps. The active director, leve ID, territory, enemy identity and job controls must match. Manual combat still takes priority. Remain present for special mechanics. Large-scale entries still cost ten allowances and stay partial.
+- Hub can read a proposed first entry, estimated queue time when known and display preferences. Material lookup only opens the browser. Starting still requires the configured queue. **Report Issue** opens local Rewind review when available.
 
 ## Editable source and reproducible build
 
-This repository contains both the local battle host and the worldwide extension. Open [SentinelLeves.slnx](SentinelLeves.slnx) with .NET 10 or run `python build.py` from a clean checkout on Windows x64 with Python 3.12 and the .NET 10 SDK. The build downloads the reviewed Dalamud API 15 archive and Core packages, verifies their SHA-256 digests and builds both projects. No game installation, private repository, old plugin binary or reference implementation is needed for compilation. The test step then downloads the original public 0.2.0.0 ZIP as a comparison fixture.
+This repository contains both the local battle host and the worldwide extension. Open [SentinelLeves.slnx](SentinelLeves.slnx) with the .NET 10.0.405 SDK or run `python build.py` from a clean checkout on Windows x64 with Python 3.12 and the exact SDK in `global.json`. The build downloads the reviewed Dalamud API 15 archive and Core packages, verifies their SHA-256 digests and builds both projects. No game installation, private repository, old plugin binary or reference implementation is needed for compilation. The test step then downloads the original public 0.2.0.0 ZIP as a comparison fixture.
+
+The tested ZIP is `.bin/SentinelLeves.zip`. Its source stamp comes from the current clean Git checkout. Compare independent builds with `Get-FileHash .bin/SentinelLeves.zip`. Publication requires two matching clean builds, all tests, and a main branch push with the explicit release marker. It creates a new immutable tag, downloads the ZIP anonymously and advances the existing public manifest.
 
 The two assemblies reference each other. HostReference compiles the actual host source to metadata only. World compiles against that metadata, then the final host links against the real World assembly. Only the final two runtime assemblies and approved dependencies go into the plugin. The verifier resolves both sides of the boundary and prepares the method bodies.
 
@@ -18,7 +30,7 @@ The original v0.2.0.0 tag is preserved. Its packaging commit did not contain the
 
 ## Worldwide coverage
 
-[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.2.0.0)
+[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.2.1.0)
 
 | Leve type | Named entries | Implemented, awaiting live testing | Partial |
 | --- | ---: | ---: | ---: |

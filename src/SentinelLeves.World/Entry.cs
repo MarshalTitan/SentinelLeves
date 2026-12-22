@@ -11,6 +11,8 @@ internal sealed record Entry(ushort Id, string Title, string Intro, int Level, u
             Count = g.Sum((Ingredient x) => x.Count)
         }).ToArray();
 
+    internal uint[] MarkedEnemies { get; init; } = System.Array.Empty<uint>();
+
     public bool Trade
     {
         get

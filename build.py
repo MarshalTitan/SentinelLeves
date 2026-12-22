@@ -29,6 +29,7 @@ def prepare():
 
 if __name__ == '__main__':
     prepare()
+    subprocess.run(['dotnet','run','--project','checks/RouteLedgerChecks','-c','Release'],check=True)
     subprocess.run(['dotnet','build','SentinelLeves.slnx','-c','Release'],check=True)
     # A comparison fixture only. Both projects have already compiled without it.
     baseline = Path('.deps') / 'baseline.zip'
@@ -38,3 +39,5 @@ if __name__ == '__main__':
         source.extractall('.deps/baseline')
     subprocess.run(['dotnet','run','--project','tests/Verify.csproj','-c','Release','--no-build','--',
                     'src/SentinelLeves/bin/Release/net10.0-windows','.sdk'],check=True)
+    import sys
+    subprocess.run([sys.executable,'package_release.py'],check=True)
