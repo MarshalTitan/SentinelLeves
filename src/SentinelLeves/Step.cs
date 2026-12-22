@@ -2,7 +2,7 @@ namespace SentinelLeves;
 
 public enum Step
 {
-	Waiting,
-	Done,
-	Blocked
+    Waiting,
+    Done,
+    Blocked
 }

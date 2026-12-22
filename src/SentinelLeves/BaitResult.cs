@@ -2,8 +2,8 @@ namespace SentinelLeves;
 
 internal enum BaitResult
 {
-	Holding,
-	Consumed,
-	Retry,
-	Failed
+    Holding,
+    Consumed,
+    Retry,
+    Failed
 }

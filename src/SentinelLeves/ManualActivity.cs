@@ -4,26 +4,26 @@ namespace SentinelLeves;
 
 internal sealed class ManualActivity
 {
-	private long until;
+    private long until;
 
-	private ushort? lastSequence;
+    private ushort? lastSequence;
 
-	private ulong lastTarget;
+    private ulong lastTarget;
 
-	public bool Sample(long now, bool moving, bool attackKey, ulong target, ulong assigned, ushort? sequence, bool watchActions)
-	{
-		bool flag = target != 0L && target != assigned && target != lastTarget;
-		bool flag2 = watchActions && sequence.HasValue && lastSequence.HasValue && sequence != lastSequence;
-		lastSequence = sequence;
-		lastTarget = target;
-		if (moving)
-		{
-			until = Math.Max(until, now + 1000);
-		}
-		if (attackKey || flag || flag2)
-		{
-			until = Math.Max(until, now + 2800);
-		}
-		return now < until;
-	}
+    public bool Sample(long now, bool moving, bool attackKey, ulong target, ulong assigned, ushort? sequence, bool watchActions)
+    {
+        bool flag = target != 0L && target != assigned && target != lastTarget;
+        bool flag2 = watchActions && sequence.HasValue && lastSequence.HasValue && sequence != lastSequence;
+        lastSequence = sequence;
+        lastTarget = target;
+        if (moving)
+        {
+            until = Math.Max(until, now + 1000);
+        }
+        if (attackKey || flag || flag2)
+        {
+            until = Math.Max(until, now + 2800);
+        }
+        return now < until;
+    }
 }

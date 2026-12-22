@@ -4,57 +4,57 @@ namespace SentinelLeves;
 
 public interface ILeveClient
 {
-	bool Available { get; }
+    bool Available { get; }
 
-	bool SameCharacter { get; }
+    bool SameCharacter { get; }
 
-	bool Dead { get; }
+    bool Dead { get; }
 
-	bool InCombat { get; }
+    bool InCombat { get; }
 
-	bool Overworld { get; }
+    bool Overworld { get; }
 
-	uint Territory { get; }
+    uint Territory { get; }
 
-	int Allowances { get; }
+    int Allowances { get; }
 
-	int JournalCount { get; }
+    int JournalCount { get; }
 
-	bool DialogueOpen { get; }
+    bool DialogueOpen { get; }
 
-	string Detail { get; }
+    string Detail { get; }
 
-	bool PlayerActive(RunSettings settings);
+    bool PlayerActive(RunSettings settings);
 
-	void YieldControl();
+    void YieldControl();
 
-	bool AtPickup(LeveRoute route);
+    bool AtPickup(LeveRoute route);
 
-	Journal ReadJournal(ushort id);
+    Journal ReadJournal(ushort id);
 
-	Step Approach(RoutePoint destination, bool fly);
+    Step Approach(RoutePoint destination, bool fly);
 
-	IReadOnlySet<string>? Offered(LeveRoute route);
+    IReadOnlySet<string>? Offered(LeveRoute route);
 
-	Step Accept(LeveRoute route);
+    Step Accept(LeveRoute route);
 
-	Step ClosePickup(LeveRoute route);
+    Step ClosePickup(LeveRoute route);
 
-	Step Initiate(LeveRoute route, int difficulty);
+    Step Initiate(LeveRoute route, int difficulty);
 
-	Step Defend(RunSettings settings);
+    Step Defend(RunSettings settings);
 
-	Step Fight(LeveRoute route, RunSettings settings);
+    Step Fight(LeveRoute route, RunSettings settings);
 
-	Step SettleResult(LeveRoute route, bool returnToNpc);
+    Step SettleResult(LeveRoute route, bool returnToNpc);
 
-	ushort VisibleReward(IReadOnlyList<LeveRoute> queued);
+    ushort VisibleReward(IReadOnlyList<LeveRoute> queued);
 
-	Step Claim(LeveRoute route);
+    Step Claim(LeveRoute route);
 
-	Step CloseTurnIn(LeveRoute route);
+    Step CloseTurnIn(LeveRoute route);
 
-	bool RewardObserved(ushort id);
+    bool RewardObserved(ushort id);
 
-	void ReleaseControls(bool keepResultPrompt = false);
+    void ReleaseControls(bool keepResultPrompt = false);
 }

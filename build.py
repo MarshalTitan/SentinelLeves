@@ -30,5 +30,11 @@ def prepare():
 if __name__ == '__main__':
     prepare()
     subprocess.run(['dotnet','build','SentinelLeves.slnx','-c','Release'],check=True)
+    # A comparison fixture only. Both projects have already compiled without it.
+    baseline = Path('.deps') / 'baseline.zip'
+    download('https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.0.0/SentinelLeves.zip',
+             baseline, '56cf63d15225bde7ed96f96c6721e6bdd96e640b3d97e1c691445717c1274990')
+    with zipfile.ZipFile(baseline) as source:
+        source.extractall('.deps/baseline')
     subprocess.run(['dotnet','run','--project','tests/Verify.csproj','-c','Release','--no-build','--',
                     'src/SentinelLeves/bin/Release/net10.0-windows','.sdk'],check=True)

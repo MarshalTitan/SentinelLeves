@@ -67,5 +67,4 @@ foreach (var name in new[] { "Attach", "Detach", "Hold", "Cancel", "DenyStart", 
 var directory = Assembly.LoadFrom(Path.Combine(stage,"SentinelCore.dll")).GetType("SentinelCore.Ipc.HubDirectory",true)!;
 if (directory.GetMethod("Find")!.Invoke(null,new object[]{"SentinelLeves"}) == null)
     throw new InvalidDataException("Missing Hub registration");
-
-
+Parity.Check(stage, ".deps/baseline");
