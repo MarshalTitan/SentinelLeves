@@ -2,18 +2,18 @@
   {
     "Author": "MTitan",
     "Name": "Sentinel Leves",
-    "Punchline": "Browse worldwide levequests and run supported objectives.",
-    "Description": "Plan and track levequests, check route coverage and queue supported deliveries, gathering and battle objectives. Review partial routes before spending allowances.",
+    "Punchline": "Compare worldwide levequests, plan allowances and run supported objectives.",
+    "Description": "Use /sentinelleves to compare costs, times and rewards. Queue fieldwork, deliveries or local Northern Thanalan batches. Partial objectives still need supervision. Review spending limits before starting.",
     "InternalName": "SentinelLeves",
-    "AssemblyVersion": "0.2.0.0",
-    "TestingAssemblyVersion": "0.2.0.0",
+    "AssemblyVersion": "0.2.1.0",
+    "TestingAssemblyVersion": "0.2.1.0",
     "DalamudApiLevel": 15,
     "TestingDalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/MarshalTitan/SentinelLeves",
-    "DownloadLinkInstall": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.0.0/SentinelLeves.zip",
-    "DownloadLinkUpdate": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.0.0/SentinelLeves.zip",
-    "DownloadLinkTesting": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.0.0/SentinelLeves.zip",
+    "DownloadLinkInstall": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.1.0/SentinelLeves.zip",
+    "DownloadLinkUpdate": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.1.0/SentinelLeves.zip",
+    "DownloadLinkTesting": "https://github.com/MarshalTitan/SentinelLeves/releases/download/v0.2.1.0/SentinelLeves.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
     "IsAvailableForTesting": true,
@@ -25,7 +25,8 @@
       "tradecraft"
     ],
     "DownloadCount": 0,
-    "LastUpdate": 1797880764,
-    "IconUrl": "https://raw.githubusercontent.com/MarshalTitan/SentinelLeves/main/assets/leves-crest.png"
+    "LastUpdate": 1797904585,
+    "IconUrl": "https://raw.githubusercontent.com/MarshalTitan/SentinelLeves/main/assets/leves-crest.png",
+    "SupportsProfiles": true
   }
 ]
