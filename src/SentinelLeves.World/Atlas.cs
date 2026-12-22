@@ -201,6 +201,7 @@ internal sealed class Atlas
                 int num5 = 0;
                 List<Ingredient> list3 = new List<Ingredient>();
                 string text3 = "";
+                uint[] marked = Array.Empty<uint>();
                 uint rowId4 = item5.DataId.RowId;
                 dictionary.TryGetValue(num4, out var value4);
                 if (rowId3 >= 4 && rowId3 <= 12 && excelSheet5.TryGetRow(rowId4, out var row6) && row6.Leve.RowId == item5.RowId)
@@ -256,6 +257,10 @@ internal sealed class Atlas
                     {
                         value4 = ExtraBattle.Route(item5, row8, place.Point, routePoint);
                     }
+                    if (value4 == null && row8.RowId == rowId4 &&
+                        PartialCombat.Supported(rowId3, row8.Rule.RowId, item5.AllowanceCost))
+                        marked = row8.LeveData.Where(x => x.BaseID.RowId != 0 && x.BNpcName.RowId > 1)
+                            .Select(x => x.BNpcName.RowId).Distinct().ToArray();
                     HashSet<string> hashSet = new HashSet<string>();
                     foreach (BattleLeve.LeveDataStruct leveDatum in row8.LeveData)
                     {
@@ -285,6 +290,9 @@ internal sealed class Atlas
                             }
                         }
                     }
+                    if (value4 == null && row9.RowId == rowId4 &&
+                        PartialCombat.Supported(rowId3, row9.Rule.RowId, item5.AllowanceCost))
+                        marked = dictionary4.Keys.Where(id => id > 1).ToArray();
                     text3 = row9.Rule.RowId switch
                     {
                         1u => "Defend allies",
@@ -340,7 +348,10 @@ internal sealed class Atlas
                 string text6 = text5;
                 string text7 = item5.PlaceNameIssued.Value.Name.ExtractText();
                 string search = $"{num4} {text2} {text4} {text6} {text7} {place} {place2} {text3} {item5.PlaceNameStartZone.Value.Name.ExtractText()}";
-                Rows.Add(num4, new Entry(num4, text2, item5.Description.ExtractText(), item5.ClassJobLevel, rowId3, text4, text6, text7, place, place2, routePoint, item5.ExpReward, item5.GilReward, item5.AllowanceCost, num5, string.Join(", ", hashSet2), list3.ToArray(), text3, list2.ToArray(), rank, value4, search, (uint)Math.Max(0, item5.LeveAssignmentType.Value.Icon), dictionary3.GetValueOrDefault(rowId3, new List<uint>()).ToArray()));
+                Rows.Add(num4, new Entry(num4, text2, item5.Description.ExtractText(), item5.ClassJobLevel, rowId3, text4, text6, text7, place, place2, routePoint, item5.ExpReward, item5.GilReward, item5.AllowanceCost, num5, string.Join(", ", hashSet2), list3.ToArray(), text3, list2.ToArray(), rank, value4, search, (uint)Math.Max(0, item5.LeveAssignmentType.Value.Icon), dictionary3.GetValueOrDefault(rowId3, new List<uint>()).ToArray())
+                {
+                    MarkedEnemies = marked
+                });
             }
             catch (Exception ex)
             {

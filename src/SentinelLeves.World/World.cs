@@ -124,6 +124,8 @@ public static partial class World
 
     private static bool suspended;
 
+    private static bool assistingCombat;
+
     private static LeveRoute? assisted;
 
     private static float Size => ImGui.GetFontSize();
@@ -860,6 +862,8 @@ public static partial class World
             }
         }
         Label(value.Task);
+        if (!value.Prepared && value.MarkedEnemies.Length > 0)
+            Label("Partial · optional marked-enemy assistance. Remain present for the objective and reward.");
         Label($"Expected · {((value.Xp == 0) ? "Variable" : value.Xp.ToString("N0"))} XP · {((value.Gil == 0) ? "Variable" : value.Gil.ToString("N0"))} gil");
         if (value.Rewards.Length > 0)
         {
@@ -1023,6 +1027,8 @@ public static partial class World
             Label("Zero disables a stop limit. Stops apply before the next pickup. One reward is one completed journal entry.");
             bool num2 = num | ImGui.Checkbox("Prepare all repeat deliveries", ref plan.AllDeliveries) | ImGui.Checkbox("Prefer HQ where available", ref plan.PreferHq) | ImGui.Checkbox("Order missing crafts from Workshop", ref plan.AutoWorkshop);
             Label("Automatic orders require permission in Workshop → Plugins. Orders may consume materials. Only backpack counts satisfy a delivery.");
+            num2 |= ImGui.Checkbox("Assist marked enemies on supported partial routes", ref plan.AssistPartial);
+            Label("Optional battle and company objectives only. You still handle special mechanics. Manual combat takes priority.");
             if (num2)
             {
                 Persist();
@@ -1283,6 +1289,7 @@ public static partial class World
         nextEstimate = 0;
         batch = (opening = (arrival = (receipt = (initiating = (closed = (prepared = (suspended = false)))))));
         assisted = null;
+        assistingCombat = false;
         travelAt = (nextRoute = 0L);
         travelTarget = 0u;
         stockInfo = "";
@@ -1736,7 +1743,7 @@ public static partial class World
             object obj = assisted;
             if (obj == null)
             {
-                obj = e.Route ?? new LeveRoute(e.Id, e.Title, 0u, e.Issuer.Point, e.ObjectivePoint ?? e.Issuer.Point, e.Destination.Point, Array.Empty<uint>())
+                obj = e.Route ?? new LeveRoute(e.Id, e.Title, 0u, e.Issuer.Point, e.ObjectivePoint ?? e.Issuer.Point, e.Destination.Point, e.MarkedEnemies)
                 {
                     Category = e.Category,
                     MaxDifficulty = 0
@@ -1831,6 +1838,11 @@ public static partial class World
     private static void Assist(Entry e, LeveRoute route, long now)
     {
         Journal journal = client.ReadJournal(e.Id);
+        if (assistingCombat && journal != Journal.Active)
+        {
+            client.ReleaseControls(keepResultPrompt: true);
+            assistingCombat = false;
+        }
         if (journal == Journal.Missing)
         {
             if (!opening)
@@ -1901,6 +1913,21 @@ public static partial class World
             break;
         case Journal.Active:
         {
+            if (PartialCombat.MayEngage(plan.AssistPartial, settings.ManualCombat, e.Id,
+                route.Id, client.Territory, route.Start.Territory, e.MarkedEnemies.Length))
+            {
+                // ReadJournal already matched the active director. Only fight
+                // the selected row's nearby enemies, never patrol for a spawn.
+                assistingCombat = true;
+                var result = client.AssistMarked(route, Options(route));
+                if (result == Step.Blocked)
+                {
+                    Record(e.Id, RouteOutcome.Retry, RoutePart.Objective);
+                    Pause(client.Detail);
+                }
+                else Wait(client.Detail);
+                break;
+            }
             client.CloseActiveJournal(route);
             uint category = e.Category;
             if (category - 2 <= 1)

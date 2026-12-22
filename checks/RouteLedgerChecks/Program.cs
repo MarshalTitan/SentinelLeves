@@ -11,6 +11,20 @@ void Check(bool passed, string label)
 }
 
 const long now = 1_780_000_000;
+foreach (uint category in new uint[] {1, 2, 4, 7, 13, 14, 15, 16})
+foreach (uint rule in Enumerable.Range(1, 11).Select(i => (uint)i))
+foreach (int cost in new[] {0, 1, 10, 11})
+{
+    bool field = category == 1 && new uint[]{1, 2, 3, 8}.Contains(rule) && (cost == 1 || cost == 10);
+    bool company = (category == 13 || category == 14 || category == 15) && cost == 1 && (rule == 1 || rule == 3);
+    Check(PartialCombat.Supported(category, rule, cost) == (field || company), "exclude noncombat, escort and item objectives");
+}
+for (int mask = 0; mask < 32; ++mask)
+{
+    bool authorized = PartialCombat.MayEngage((mask & 1)!=0, (mask & 2)!=0, 644, (ushort)((mask & 4)!=0?644:645),
+        147, (mask & 8)!=0?147u:0u, mask >> 4);
+    Check(authorized == (mask == 29), "approval, manual control, journal, zone and enemies");
+}
 Check(RouteLedger.CapAt(-1, now + 60, now) == null, "unknown balance");
 Check(RouteLedger.CapAt(101, now + 60, now) == null, "invalid balance");
 Check(RouteLedger.CapAt(100, 0, now) == now, "already capped");

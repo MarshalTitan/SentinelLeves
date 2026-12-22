@@ -558,6 +558,33 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         ClearRoute();
     }
 
+    internal Step AssistMarked(LeveRoute route, RunSettings settings)
+    {
+        if (settings.Manual || !SameCharacter || !IsActiveDirector(route.Id) ||
+            route.Id != activeSeen || route.Start.Territory != Territory)
+            return Block("Cannot confirm the selected leve objective.");
+        if (PlayerActive(settings))
+        {
+            YieldControl();
+            return Wait("Yielding to manual control.");
+        }
+        if (Visible("JournalDetail") || Visible("Journal")) return CloseActiveJournal(route);
+        if (DialogueOpen || Busy || Casting || Player is not { } player)
+        {
+            nav.Stop();
+            return Wait("Waiting for the current action or dialogue.");
+        }
+        dialogue.FieldControl();
+        var enemy = PickEnemy(route, player, 0, false);
+        if (enemy == null || !LeveRules.OnRoster(route, enemy.NameId) ||
+            Vector3.DistanceSquared(player.Position, enemy.Position) > 35f * 35f)
+        {
+            if (engaging != 0 || assignedTarget != 0) EndDefense();
+            return Wait("No matching enemy in range. Follow the journal for the remaining objective.");
+        }
+        return Engage(player, enemy, settings);
+    }
+
     public Step Fight(LeveRoute route, RunSettings settings)
     {
         IGameObject player = Player;
