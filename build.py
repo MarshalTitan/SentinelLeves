@@ -23,7 +23,7 @@ def prepare():
         with zipfile.ZipFile(target) as z:
             entry, = [n for n in z.namelist() if n.startswith('lib/') and n.endswith('/'+pin['assembly'])]
             (packages/pin['assembly']).write_bytes(z.read(entry))
-    download('https://goatcorp.github.io/dalamud-distrib/latest.zip',packages/'api.zip')
+    download('https://raw.githubusercontent.com/goatcorp/dalamud-distrib/def51a4c46309bc091803ca4b83df5154387699c/latest.zip',packages/'api.zip','e91ca4fc52599221dd754f54c9c965b17ca8329479047b7da75f44082cdcea96')
     with zipfile.ZipFile(packages/'api.zip') as sdk:
         sdk.extractall('.sdk')
 

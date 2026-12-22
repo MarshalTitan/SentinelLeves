@@ -216,15 +216,13 @@ public static partial class World
 			Wait("Waiting for travel services.");
 			return false;
 		}
-		object obj = dest.Territory switch
+		(uint item, uint item2) = dest.Territory switch
 		{
 			128u => (129u, 41u), 
 			131u => (130u, 35u), 
 			133u => (132u, 26u), 
 			_ => (dest.Territory, 0u), 
 		};
-		uint item = ((ValueTuple<uint, uint>*)(&obj))->Item1;
-		uint item2 = ((ValueTuple<uint, uint>*)(&obj))->Item2;
 		uint num = ((client.Territory == item) ? dest.Territory : item);
 		if (travelAt != 0L && travelTarget == num)
 		{
@@ -274,7 +272,7 @@ public static partial class World
 		else
 		{
 			StdVector<TeleportInfo>* ptr4 = ptr2->UpdateAetheryteList();
-			List<(uint, uint, float)> list = new List<(uint, uint, float)>();
+			List<(uint Id, uint Cost, float Distance)> list = new List<(uint, uint, float)>();
 			if (ptr4 != null)
 			{
 				foreach (ref TeleportInfo item4 in *ptr4)
