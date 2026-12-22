@@ -3,4 +3,5 @@
   <Project Path="src/SentinelLeves.World/SentinelLeves.World.csproj"/>
   <Project Path="src/SentinelLeves/SentinelLeves.csproj"/>
   <Project Path="tests/Verify.csproj"/>
+  <Project Path="checks/RouteLedgerChecks/RouteLedgerChecks.csproj"/>
 </Solution>

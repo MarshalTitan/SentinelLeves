@@ -152,6 +152,11 @@ internal static class Parity
         private object Route(ushort id) => New("LeveRoute", id, "Batch " + id, 1u, Point(147, 3), Point(147, 0),
                                               Point(147, 3), new uint[] { 1735, 1736, 1737 });
 
+        private static void Track<T>(List<ushort> receipts, ushort id, T phase, bool blocked)
+        {
+            if (!blocked && phase?.ToString()=="ConfirmReward") receipts.Add(id);
+        }
+
         public void Configuration()
         {
             foreach (string json in new[] { "{}", """{"Leves":[644,645],"Theme":1,"Difficulty":3,"Reserve":12,"Fly":true,"UseBossMod":true,"BossPreset":"Test","WindowOpacity":0.8}""" })
@@ -345,6 +350,13 @@ internal static class Parity
                 return Step("Done");
             };
             var workflow = New("Workflow", game, time);
+            var receipts = new List<ushort>();
+            var observer = workflow.GetType().GetEvent("Observation", Any);
+            if (observer != null)
+            {
+                var method = GetType().GetMethod(nameof(Track), Any)!.MakeGenericMethod(T("Phase"));
+                observer.GetAddMethod(true)!.Invoke(workflow, [method.CreateDelegate(observer.EventHandlerType!, receipts)]);
+            }
             var routes = Many("LeveRoute", Route(644), Route(645), Route(644));
             var options = New("RunSettings", routes, scenario == "invalid" ? 5 : 3, 2, 4, true, "", 0u, false);
             bool started = (bool)Call(workflow, "Start", options)!;
@@ -361,6 +373,8 @@ internal static class Parity
                 actions.Clear();
             }
             var expected = scenario is "cancel" or "invalid" ? 0 : 2;
+            if (observer != null && (receipts.Count != expected || receipts.Distinct().Count() != expected || receipts.Contains(0)))
+                throw new InvalidDataException("Receipt observer mismatch for " + scenario);
             if ((int)Get(workflow, "Completed")! != expected || claims != expected || (bool)Get(workflow, "Running")!)
                 throw new InvalidDataException($"Simulation failed for {scenario} after {tick} ticks: {Get(workflow, "Status")}");
         }

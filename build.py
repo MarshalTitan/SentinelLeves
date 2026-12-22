@@ -29,6 +29,7 @@ def prepare():
 
 if __name__ == '__main__':
     prepare()
+    subprocess.run(['dotnet','run','--project','checks/RouteLedgerChecks','-c','Release'],check=True)
     subprocess.run(['dotnet','build','SentinelLeves.slnx','-c','Release'],check=True)
     # A comparison fixture only. Both projects have already compiled without it.
     baseline = Path('.deps') / 'baseline.zip'

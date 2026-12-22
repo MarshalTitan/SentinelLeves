@@ -228,6 +228,7 @@ public static partial class World
         {
             if (now - travelAt > 60000)
             {
+                Record(state.Current, RouteOutcome.Interrupted, RoutePart.Journey);
                 Pause("Travel to " + valueOrDefault + " was not confirmed. Check the route before retrying.");
             }
             else
@@ -523,6 +524,8 @@ public static partial class World
             {
                 tab = 3;
             }
+            if (ImGui.GetWindowWidth() > Size * 33) Row();
+            if (ImGui.Button("Efficiency")) tab = 4;
             ImGui.Separator();
             switch (tab)
             {
@@ -534,6 +537,9 @@ public static partial class World
                 break;
             case 2:
                 OptionsView();
+                break;
+            case 4:
+                DrawEfficiency();
                 break;
             default:
                 Label($"{atlas.Rows.Count:N0} named levequests · {atlas.Rows.Values.Count((Entry x) => x.Prepared)} routes implemented, awaiting testing · {atlas.Errors} unreadable records.");
@@ -829,6 +835,9 @@ public static partial class World
         }
         ImGui.EndDisabled();
         Label($"#{value.Id} · {value.Title} · {value.Type} · {value.Job} · {value.Cost} allowance(s)");
+        if (ImGui.SmallButton("Compare A")) { leftRoute = value.Id; tab = 4; }
+        Row();
+        if (ImGui.SmallButton("Compare B")) { rightRoute = value.Id; tab = 4; }
         Label(value.Method);
         Label(Blocked(value, JournalHas(value.Id)) ?? (JournalHas(value.Id) ? "Already accepted." : "Eligible · current offer unconfirmed."));
         Label($"Issuer · {value.Issuer}");
@@ -911,6 +920,7 @@ public static partial class World
                 {
                     client.ReleaseControls();
                 }
+                Record(state.Current, RouteOutcome.Skipped);
                 state.Index++;
                 ResetStep();
                 if (state.Index >= state.Queue.Count)
@@ -1062,6 +1072,7 @@ public static partial class World
         lease = new SentinelActivityLease("SentinelLeves");
         loaded = true;
         port = new WorkflowPort(p.plugin, "SentinelLeves", Read, Control);
+        native.Observation += NativeObservation;
     }
 
     private static void EnsureIndex()
@@ -1087,6 +1098,8 @@ public static partial class World
         {
             return;
         }
+        native.Observation -= NativeObservation;
+        SwitchLedger("");
         port?.Dispose();
         if (state.Active)
         {
@@ -1194,6 +1207,7 @@ public static partial class World
             }
             lease.Release();
         }
+        SwitchLedger("");
         state = new State();
         owner = id;
         path = "";
@@ -1208,6 +1222,7 @@ public static partial class World
         started = 0L;
         message = "Select a leve, add it to the queue and review its coverage.";
         path = Path.Combine(host.plugin.ConfigDirectory.FullName, $"LeveQueue-{owner:X16}.json");
+        SwitchLedger(path);
         if (File.Exists(path))
         {
             try
@@ -1254,6 +1269,7 @@ public static partial class World
 
     private static void ResetStep()
     {
+        ledger.ResetTimers();
         batch = (opening = (arrival = (receipt = (initiating = (closed = (prepared = (suspended = false)))))));
         assisted = null;
         travelAt = (nextRoute = 0L);
@@ -1420,6 +1436,7 @@ public static partial class World
                 return paused || (state.Active && !batch);
             }
             next = tickCount + 200;
+            if (saveLedgerAt != 0 && tickCount >= saveLedgerAt) FlushLedger();
             if (owner != player.ContentId)
             {
                 LoadCharacter(player.ContentId);
@@ -1607,12 +1624,14 @@ public static partial class World
                 return;
             }
             batch = false;
+            Record(e.Id, RouteOutcome.Interrupted);
             Pause("Field run interrupted. " + native.Status);
             return;
         }
         bool flag = JournalHas(e.Id);
         if (!state.Seen && flag)
         {
+            if (!batch && opening) ledger.Begin(e.Id, now);
             state.Accepted(prepared ? e.Cost : 0);
             if (!Persist())
             {
@@ -1648,11 +1667,13 @@ public static partial class World
                     Wait(client.Detail);
                     return;
                 }
+                Record(e.Id, RouteOutcome.AssistedReward);
                 host.signals.Emit(SignalKind.LeveCompleted);
                 Advance();
             }
             else
             {
+                Record(e.Id, RouteOutcome.MissingReceipt, RoutePart.Reward);
                 Pause("Journal entry missing without a verified reward. Review before skipping.");
             }
             return;
