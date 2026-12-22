@@ -1,0 +1,19 @@
+{
+  "Author": "MTitan",
+  "Name": "Sentinel Leves",
+  "Punchline": "Compare worldwide levequests, plan allowances and run supported objectives.",
+  "Description": "Use /sentinelleves to compare costs, times and rewards. Queue fieldwork, deliveries or local Northern Thanalan batches. Partial objectives still need supervision. Review spending limits before starting.",
+  "InternalName": "SentinelLeves",
+  "DalamudApiLevel": 15,
+  "ApplicableVersion": "any",
+  "RepoUrl": "https://github.com/MarshalTitan/SentinelLeves",
+  "Tags": [
+    "sentinel",
+    "levequests",
+    "battleleves",
+    "fieldcraft",
+    "tradecraft"
+  ],
+  "IconUrl": "https://raw.githubusercontent.com/MarshalTitan/SentinelLeves/main/assets/leves-crest.png",
+  "SupportsProfiles": true
+}

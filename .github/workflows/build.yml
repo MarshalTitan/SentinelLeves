@@ -5,11 +5,19 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: leves-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   validate:
+    strategy:
+      matrix:
+        copy: [1, 2]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.405
@@ -17,3 +25,33 @@ jobs:
         with:
           python-version: '3.12'
       - run: python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-${{ matrix.copy }}
+          path: .bin/SentinelLeves.zip
+          if-no-files-found: error
+  compare:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Require identical install packages
+        run: |
+          sha256sum checked-*/SentinelLeves.zip
+          cmp checked-1/SentinelLeves.zip checked-2/SentinelLeves.zip
+  publish:
+    needs: compare
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-live]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-1
+          path: .bin
+      - name: Publish immutable source tag, verify public ZIP and advance child manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python package_release.py publish

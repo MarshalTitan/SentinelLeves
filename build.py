@@ -39,3 +39,5 @@ if __name__ == '__main__':
         source.extractall('.deps/baseline')
     subprocess.run(['dotnet','run','--project','tests/Verify.csproj','-c','Release','--no-build','--',
                     'src/SentinelLeves/bin/Release/net10.0-windows','.sdk'],check=True)
+    import sys
+    subprocess.run([sys.executable,'package_release.py'],check=True)
