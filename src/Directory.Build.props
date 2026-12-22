@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Version>0.2.0.0</Version>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>14</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Nullable>annotations</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/src/</PathMap>
+    <Deps>$(MSBuildThisFileDirectory)../.deps</Deps>
+    <Api Condition="'$(Api)'==''">$(MSBuildThisFileDirectory)../.sdk</Api>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Api)/Dalamud.dll;$(Api)/FFXIVClientStructs.dll;$(Api)/InteropGenerator.Runtime.dll;$(Api)/Lumina.dll;$(Api)/Lumina.Excel.dll;$(Api)/Dalamud.Bindings.ImGui.dll;$(Api)/HexaGen.Runtime.dll;$(Api)/CommunityToolkit.HighPerformance.dll" Private="false"/>
+    <Reference Include="$(Deps)/SentinelCore.dll;$(Deps)/SentinelCore.UI.dll" Private="true"/>
+    <InternalsVisibleTo Include="SentinelLeves.Tests"/>
+    <InternalsVisibleTo Include="SentinelLeves.World" Condition="'$(MSBuildProjectName)'!='SentinelLeves.World'"/>
+  </ItemGroup>
+</Project>

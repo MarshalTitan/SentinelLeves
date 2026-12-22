@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Both shipped assemblies call one another. Expose the host API to the World
+       compiler without shipping a third assembly or depending on an earlier build. -->
+  <PropertyGroup>
+    <AssemblyName>SentinelLeves</AssemblyName>
+    <PackageId>HostReference</PackageId>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <ProduceOnlyReferenceAssembly>true</ProduceOnlyReferenceAssembly>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SentinelLeves/*.cs" />
+  </ItemGroup>
+</Project>

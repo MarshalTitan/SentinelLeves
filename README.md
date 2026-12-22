@@ -2,6 +2,20 @@
 
 Sentinel Leves 0.2.0.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
 
+## Editable source and reproducible build
+
+This repository contains both the local battle host and the worldwide extension. Open [SentinelLeves.slnx](SentinelLeves.slnx) with .NET 10 or run `python build.py` from a clean checkout on Windows x64 with Python 3.12 and the .NET 10 SDK. The build downloads the reviewed Dalamud API 15 archive and Core packages, verifies their SHA-256 digests and builds both projects. No game installation, private repository, old plugin binary or reference implementation is needed for compilation. The test step then downloads the original public 0.2.0.0 ZIP as a comparison fixture.
+
+The two assemblies reference each other. HostReference compiles the actual host source to metadata only. World compiles against that metadata, then the final host links against the real World assembly. Only the final two runtime assemblies and approved dependencies go into the plugin. The verifier resolves both sides of the boundary and prepares the method bodies.
+
+### Recovery record
+
+The original v0.2.0.0 tag is preserved. Its packaging commit did not contain the two editable projects. The replacement source was reconstructed from the published Sentinel assemblies with ILSpy 10.0.0.8330 and reviewed against the pinned release. This recovers behavior and public contracts. It cannot restore the author's original source formatting, comments or local variable names.
+
+[Windows comparison run](https://github.com/MarshalTitan/SentinelLeves/actions/runs/50947420885) checked 300 API contracts and 2,825 observations including 239 simulated workflow ticks. Coverage includes settings, save and reload, budget limits, job matching, targeting, navigation decisions and ten simulated workflow scenarios. No live game session was used. The tests cannot prove all game hooks, menu layouts or navigation paths work in a live client.
+
+[Third-party notices](THIRD-PARTY-NOTICES.txt) cover bundled Core and Lato. Neither Dalamud nor the recovery tools are redistributed.
+
 ## Worldwide coverage
 
 [Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.2.0.0)
@@ -74,3 +88,4 @@ On any active battleleve, an enemy targeting you in combat or casting at you tak
 Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. After three unconfirmed item attempts, item use waits for you to resolve the location manually.
 
 [Previous release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.8)
+

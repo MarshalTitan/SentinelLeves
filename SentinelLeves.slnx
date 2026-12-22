@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/HostReference/HostReference.csproj"/>
+  <Project Path="src/SentinelLeves.World/SentinelLeves.World.csproj"/>
+  <Project Path="src/SentinelLeves/SentinelLeves.csproj"/>
+  <Project Path="tests/Verify.csproj"/>
+</Solution>
