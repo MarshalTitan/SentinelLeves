@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../HostReference/HostReference.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <Reference Include="SentinelLeves" HintPath="../HostReference/bin/$(Configuration)/$(TargetFramework)/SentinelLeves.dll" Private="false"/>
+  </ItemGroup>
+</Project>

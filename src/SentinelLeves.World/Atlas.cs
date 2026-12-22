@@ -1,0 +1,382 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Lumina;
+using Lumina.Data;
+using Lumina.Excel;
+using Lumina.Excel.Sheets;
+
+namespace SentinelLeves;
+
+internal sealed class Atlas
+{
+	public int Errors;
+
+	public Dictionary<ushort, Entry> Rows { get; } = new Dictionary<ushort, Entry>();
+
+	public Dictionary<uint, string> Achievements { get; } = new Dictionary<uint, string>();
+
+	public Dictionary<uint, Vector3> Crystals { get; } = new Dictionary<uint, Vector3>();
+
+	public Dictionary<uint, string> ZoneNames { get; } = new Dictionary<uint, string>();
+
+	public static string BattleRule(uint rule)
+	{
+		return rule switch
+		{
+			1u => "Eliminate enemies", 
+			2u => "Collect drops", 
+			3u => "Pursue targets", 
+			5u => "Weaken and pacify", 
+			6u => "Search objects", 
+			7u => "Reveal targets", 
+			8u => "Defeat waves", 
+			9u => "Escort", 
+			10u => "Collect objects and defeat spawns", 
+			11u => "Hunt marked targets", 
+			_ => "Battle objective", 
+		};
+	}
+
+	public Atlas(GameData game, Language lang, LeveRoute[] native)
+	{
+		ExcelSheet<Leve> excelSheet = game.GetExcelSheet<Leve>(lang);
+		ExcelSheet<Level> excelSheet2 = game.GetExcelSheet<Level>(lang);
+		Delivery.Initialize(game, lang);
+		Fieldcraft.LoadPoints(excelSheet2);
+		ExcelSheet<BattleLeve> excelSheet3 = game.GetExcelSheet<BattleLeve>(lang);
+		ExcelSheet<CompanyLeve> excelSheet4 = game.GetExcelSheet<CompanyLeve>(lang);
+		ExcelSheet<CraftLeve> excelSheet5 = game.GetExcelSheet<CraftLeve>(lang);
+		ExcelSheet<GatheringLeve> excelSheet6 = game.GetExcelSheet<GatheringLeve>(lang);
+		ExcelSheet<ENpcResident> names = game.GetExcelSheet<ENpcResident>(lang);
+		ExcelSheet<ENpcBase> excelSheet7 = game.GetExcelSheet<ENpcBase>(lang);
+		ExcelSheet<GuildleveAssignment> excelSheet8 = game.GetExcelSheet<GuildleveAssignment>(lang);
+		Dictionary<ushort, LeveRoute> dictionary = native.ToDictionary((LeveRoute x) => x.Id);
+		Dictionary<uint, Level> dictionary2 = new Dictionary<uint, Level>();
+		foreach (Leve item in excelSheet)
+		{
+			uint rowId = item.LeveAssignmentType.RowId;
+			if (rowId < 1 || rowId > 3)
+			{
+				continue;
+			}
+			Level? valueNullable = item.LevelLevemete.ValueNullable;
+			if (valueNullable.HasValue)
+			{
+				Level valueOrDefault = valueNullable.GetValueOrDefault();
+				if (valueOrDefault.Object.RowId != 0)
+				{
+					dictionary2.TryAdd(item.PlaceNameIssued.RowId, valueOrDefault);
+				}
+			}
+		}
+		(uint, uint, uint)[] array = new(uint, uint, uint)[3]
+		{
+			(39u, 1140471u, 1000101u),
+			(27u, 2367401u, 1000970u),
+			(51u, 2539960u, 1001794u)
+		};
+		for (int num = 0; num < array.Length; num++)
+		{
+			var (key, rowId2, num2) = array[num];
+			if (excelSheet2.TryGetRow(rowId2, out var row) && row.Object.RowId == num2)
+			{
+				dictionary2[key] = row;
+			}
+		}
+		SubrowExcelSheet<MapMarker> subrowExcelSheet = game.GetSubrowExcelSheet<MapMarker>(lang);
+		foreach (Aetheryte item2 in game.GetExcelSheet<Aetheryte>(lang))
+		{
+			if (!item2.IsAetheryte || item2.Territory.RowId == 0)
+			{
+				continue;
+			}
+			TerritoryType? valueNullable2 = item2.Territory.ValueNullable;
+			if (!valueNullable2.HasValue)
+			{
+				continue;
+			}
+			Map? valueNullable3 = valueNullable2.GetValueOrDefault().Map.ValueNullable;
+			if (!valueNullable3.HasValue)
+			{
+				continue;
+			}
+			Map valueOrDefault2 = valueNullable3.GetValueOrDefault();
+			if (valueOrDefault2.SizeFactor == 0 || !subrowExcelSheet.TryGetRow(valueOrDefault2.MapMarkerRange, out var row2))
+			{
+				continue;
+			}
+			foreach (MapMarker item3 in row2)
+			{
+				if (item3.DataType == 3 && item3.DataKey.RowId == item2.RowId)
+				{
+					Crystals[item2.RowId] = new Vector3((float)(item3.X - 1024) * 100f / (float)(int)valueOrDefault2.SizeFactor - (float)valueOrDefault2.OffsetX, 0f, (float)(item3.Y - 1024) * 100f / (float)(int)valueOrDefault2.SizeFactor - (float)valueOrDefault2.OffsetY);
+					break;
+				}
+			}
+		}
+		Dictionary<uint, List<uint>> dictionary3 = new Dictionary<uint, List<uint>>();
+		ExcelSheet<Achievement> excelSheet9 = game.GetExcelSheet<Achievement>(lang);
+		string[] array2 = new string[16]
+		{
+			"", "battlecraft", "miner", "botanist", "fisher", "carpenter", "blacksmith", "armorer", "goldsmith", "leatherworker",
+			"weaver", "alchemist", "culinarian", "maelstrom", "twin adder", "immortal flames"
+		};
+		foreach (Achievement item4 in game.GetExcelSheet<Achievement>(Language.English))
+		{
+			string text = item4.Description.ExtractText().ToLowerInvariant();
+			if ((!text.Contains("levequest") && !text.Contains(" leves")) || !excelSheet9.TryGetRow(item4.RowId, out var row3))
+			{
+				continue;
+			}
+			Achievements[item4.RowId] = row3.Name.ExtractText();
+			for (uint num3 = 1u; num3 < array2.Length; num3++)
+			{
+				if (text.Contains(array2[num3]) || (num3 >= 2 && num3 <= 4 && text.Contains("fieldcraft")) || (num3 >= 5 && num3 <= 12 && text.Contains("tradecraft")) || (num3 >= 13 && text.Contains("company leve")) || text.Contains("gil from levequests"))
+				{
+					if (!dictionary3.TryGetValue(num3, out var value))
+					{
+						value = (dictionary3[num3] = new List<uint>());
+					}
+					value.Add(item4.RowId);
+				}
+			}
+		}
+		foreach (Leve item5 in excelSheet)
+		{
+			uint rowId = item5.RowId;
+			bool flag = ((rowId > 65535 || rowId == 0) ? true : false);
+			if (flag || item5.Name.IsEmpty)
+			{
+				continue;
+			}
+			ushort num4 = (ushort)item5.RowId;
+			string text2 = item5.Name.ExtractText();
+			uint rowId3 = item5.LeveAssignmentType.RowId;
+			try
+			{
+				Level? valueNullable4 = item5.LevelLevemete.ValueNullable;
+				Level? valueNullable5 = item5.LevelStart.ValueNullable;
+				flag = ((rowId3 >= 13 || rowId3 - 1 <= 2) ? true : false);
+				Level value3;
+				Level? value2 = (flag ? valueNullable4 : (dictionary2.TryGetValue(item5.PlaceNameIssued.RowId, out value3) ? new Level?(value3) : ((Level?)null)));
+				Place place = Location(value2);
+				Place place2 = Location(valueNullable4);
+				object obj;
+				if (valueNullable5.HasValue)
+				{
+					Level valueOrDefault3 = valueNullable5.GetValueOrDefault();
+					if (valueOrDefault3.Territory.RowId != 0)
+					{
+						obj = new RoutePoint(valueOrDefault3.Territory.RowId, 0u, new Vector3(valueOrDefault3.X, valueOrDefault3.Y, valueOrDefault3.Z));
+						goto IL_0733;
+					}
+				}
+				obj = null;
+				goto IL_0733;
+				IL_0733:
+				RoutePoint routePoint = (RoutePoint)obj;
+				List<Unlock> list2 = new List<Unlock>();
+				int rank = 0;
+				if (place != null && excelSheet7.TryGetRow(place.Point.NpcId, out var row4))
+				{
+					foreach (RowRef eNpcDatum in row4.ENpcData)
+					{
+						if (!excelSheet8.TryGetRow(eNpcDatum.RowId, out var row5))
+						{
+							continue;
+						}
+						if (rowId3 >= 13)
+						{
+							rank = row5.Unknown1;
+						}
+						foreach (RowRef<Quest> req in row5.Quest)
+						{
+							if (req.RowId <= 65536 || list2.Any((Unlock u) => u.Id == req.RowId))
+							{
+								continue;
+							}
+							Quest? valueNullable6 = req.ValueNullable;
+							if (valueNullable6.HasValue)
+							{
+								Quest valueOrDefault4 = valueNullable6.GetValueOrDefault();
+								if (!valueOrDefault4.Name.IsEmpty)
+								{
+									list2.Add(new Unlock(valueOrDefault4.RowId, valueOrDefault4.Name.ExtractText()));
+								}
+							}
+						}
+					}
+				}
+				int num5 = 0;
+				List<Ingredient> list3 = new List<Ingredient>();
+				string text3 = "";
+				uint rowId4 = item5.DataId.RowId;
+				dictionary.TryGetValue(num4, out var value4);
+				if (rowId3 >= 4 && rowId3 <= 12 && excelSheet5.TryGetRow(rowId4, out var row6) && row6.Leve.RowId == item5.RowId)
+				{
+					num5 = row6.Repeats;
+					for (int num6 = 0; num6 < row6.Item.Count; num6++)
+					{
+						if (row6.ItemCount[num6] <= 0)
+						{
+							continue;
+						}
+						Item? valueNullable7 = row6.Item[num6].ValueNullable;
+						if (valueNullable7.HasValue)
+						{
+							Item valueOrDefault5 = valueNullable7.GetValueOrDefault();
+							if (valueOrDefault5.RowId != 0)
+							{
+								list3.Add(new Ingredient(valueOrDefault5.RowId, valueOrDefault5.Name.ExtractText(), row6.ItemCount[num6], valueOrDefault5.CanBeHq));
+							}
+						}
+					}
+					text3 = "Deliver " + string.Join(", ", list3.Select((Ingredient i) => $"{i.Count} × {i.Name}")) + $" · up to {1 + num5} turn-in(s)";
+				}
+				flag = rowId3 - 2 <= 1;
+				if (flag && excelSheet6.TryGetRow(rowId4, out var row7))
+				{
+					List<string> list4 = new List<string>();
+					for (int num7 = 0; num7 < row7.RequiredItem.Count; num7++)
+					{
+						if (row7.RequiredItem[num7].RowId != 0)
+						{
+							EventItem? valueNullable8 = row7.RequiredItem[num7].ValueNullable;
+							if (valueNullable8.HasValue)
+							{
+								EventItem valueOrDefault6 = valueNullable8.GetValueOrDefault();
+								int num8 = ((num7 < row7.RequiredItemQuantity.Count) ? row7.RequiredItemQuantity[num7] : 0);
+								list4.Add(((num8 > 0) ? $"{num8} × " : "") + valueOrDefault6.Name.ExtractText());
+							}
+						}
+					}
+					text3 = row7.Rule.RowId switch
+					{
+						1u => "Survey", 
+						2u => "Gather", 
+						3u => "Search and gather", 
+						4u => "Evaluate quality", 
+						_ => "Gather", 
+					} + (row7.UseSecondaryTool ? " · secondary tool" : " · primary tool") + " · " + ((list4.Count > 0) ? string.Join(", ", list4) : $"{row7.ItemNumber} gathering point(s) · follow the journal target");
+				}
+				if (rowId3 == 1 && excelSheet3.TryGetRow(rowId4, out var row8))
+				{
+					if (value4 == null && place != null && routePoint != null)
+					{
+						value4 = ExtraBattle.Route(item5, row8, place.Point, routePoint);
+					}
+					HashSet<string> hashSet = new HashSet<string>();
+					foreach (BattleLeve.LeveDataStruct leveDatum in row8.LeveData)
+					{
+						if (leveDatum.BNpcName.RowId != 0)
+						{
+							BNpcName? valueNullable9 = leveDatum.BNpcName.ValueNullable;
+							if (valueNullable9.HasValue)
+							{
+								hashSet.Add(valueNullable9.GetValueOrDefault().Singular.ExtractText());
+							}
+						}
+					}
+					text3 = BattleRule(row8.Rule.RowId) + " · " + string.Join(", ", hashSet);
+				}
+				if (rowId3 >= 13 && excelSheet4.TryGetRow(rowId4, out var row9))
+				{
+					Dictionary<uint, string> dictionary4 = new Dictionary<uint, string>();
+					foreach (CompanyLeve.CompanyLeveStructStruct item6 in row9.CompanyLeveStruct)
+					{
+						if (item6.BNpcName.RowId != 0)
+						{
+							BNpcName? valueNullable9 = item6.BNpcName.ValueNullable;
+							if (valueNullable9.HasValue)
+							{
+								BNpcName valueOrDefault7 = valueNullable9.GetValueOrDefault();
+								dictionary4.TryAdd(item6.BNpcName.RowId, valueOrDefault7.Singular.ExtractText());
+							}
+						}
+					}
+					text3 = row9.Rule.RowId switch
+					{
+						1u => "Defend allies", 
+						2u => "Intercept enemies", 
+						3u => "Break through", 
+						5u => "Lure enemies", 
+						_ => "Company operation", 
+					} + " · " + string.Join(", ", dictionary4.Values);
+					if (row9.Rule.RowId == 2 && place != null && routePoint != null && routePoint.Territory == place.Point.Territory && item5.AllowanceCost == 1 && dictionary4.Count > 0)
+					{
+						value4 = new LeveRoute(num4, text2, 1u, place.Point, routePoint, place.Point, dictionary4.Keys.ToArray())
+						{
+							Category = rowId3,
+							MaxDifficulty = item5.MaxDifficulty
+						};
+					}
+				}
+				HashSet<string> hashSet2 = new HashSet<string>();
+				if (item5.LeveRewardItem.RowId != 0)
+				{
+					LeveRewardItem? valueNullable10 = item5.LeveRewardItem.ValueNullable;
+					if (valueNullable10.HasValue)
+					{
+						foreach (RowRef<LeveRewardItemGroup> item7 in valueNullable10.GetValueOrDefault().LeveRewardItemGroup)
+						{
+							if (item7.RowId == 0)
+							{
+								continue;
+							}
+							LeveRewardItemGroup? valueNullable11 = item7.ValueNullable;
+							if (!valueNullable11.HasValue)
+							{
+								continue;
+							}
+							LeveRewardItemGroup valueOrDefault8 = valueNullable11.GetValueOrDefault();
+							for (int num9 = 0; num9 < valueOrDefault8.Item.Count; num9++)
+							{
+								if (valueOrDefault8.Item[num9].RowId != 0)
+								{
+									Item? valueNullable7 = valueOrDefault8.Item[num9].ValueNullable;
+									if (valueNullable7.HasValue)
+									{
+										Item valueOrDefault9 = valueNullable7.GetValueOrDefault();
+										hashSet2.Add($"{valueOrDefault8.Count[num9]} × {valueOrDefault9.Name.ExtractText()}" + (valueOrDefault8.IsHQ[num9] ? " HQ" : ""));
+									}
+								}
+							}
+						}
+					}
+				}
+				string text4 = item5.LeveAssignmentType.Value.Name.ExtractText();
+				string text5 = ((rowId3 >= 13) ? "Grand Company" : ((rowId3 > 4) ? "Tradecraft" : ((rowId3 != 1) ? "Fieldcraft" : "Battlecraft")));
+				string text6 = text5;
+				string text7 = item5.PlaceNameIssued.Value.Name.ExtractText();
+				string search = $"{num4} {text2} {text4} {text6} {text7} {place} {place2} {text3} {item5.PlaceNameStartZone.Value.Name.ExtractText()}";
+				Rows.Add(num4, new Entry(num4, text2, item5.Description.ExtractText(), item5.ClassJobLevel, rowId3, text4, text6, text7, place, place2, routePoint, item5.ExpReward, item5.GilReward, item5.AllowanceCost, num5, string.Join(", ", hashSet2), list3.ToArray(), text3, list2.ToArray(), rank, value4, search, (uint)Math.Max(0, item5.LeveAssignmentType.Value.Icon), dictionary3.GetValueOrDefault(rowId3, new List<uint>()).ToArray()));
+			}
+			catch (Exception ex)
+			{
+				Errors++;
+				Rows[num4] = new Entry(num4, text2, "Unavailable · " + ex.GetType().Name, item5.ClassJobLevel, rowId3, "", "Unknown", "", null, null, null, item5.ExpReward, item5.GilReward, item5.AllowanceCost, 0, "", Array.Empty<Ingredient>(), "", Array.Empty<Unlock>(), 0, null, text2, 0u, Array.Empty<uint>());
+			}
+		}
+		Place? Location(Level? level)
+		{
+			if (level.HasValue)
+			{
+				Level valueOrDefault10 = level.GetValueOrDefault();
+				TerritoryType? valueNullable12 = valueOrDefault10.Territory.ValueNullable;
+				if (valueNullable12.HasValue)
+				{
+					TerritoryType valueOrDefault11 = valueNullable12.GetValueOrDefault();
+					if (valueOrDefault10.Object.RowId != 0 && names.TryGetRow(valueOrDefault10.Object.RowId, out var row10))
+					{
+						string text8 = valueOrDefault11.PlaceName.Value.Name.ExtractText();
+						ZoneNames[valueOrDefault11.RowId] = text8;
+						return new Place(new RoutePoint(valueOrDefault11.RowId, valueOrDefault10.Object.RowId, new Vector3(valueOrDefault10.X, valueOrDefault10.Y, valueOrDefault10.Z)), row10.Singular.ExtractText(), text8, valueOrDefault11.PlaceNameRegion.Value.Name.ExtractText(), valueOrDefault11.ExVersion.Value.Name.ExtractText());
+					}
+				}
+			}
+			return null;
+		}
+	}
+}
