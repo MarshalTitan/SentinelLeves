@@ -72,7 +72,7 @@ public sealed class LevesWindow : Window, IDisposable
     {
         get
         {
-            if (settings.Theme != 2)
+            if (Appearance.Resolve(settings.Theme) != Obsidian.Theme)
             {
                 return SentinelModernAppLayoutOptions.Compact.HeaderHeight;
             }
@@ -105,7 +105,7 @@ public sealed class LevesWindow : Window, IDisposable
 
     public override void PreDraw()
     {
-        usingObsidian = settings.Theme == 2;
+        usingObsidian = Appearance.Resolve(settings.Theme) == Obsidian.Theme;
         style.PushAppShell(ImGuiHelpers.GlobalScale);
         obsidianScope = (usingObsidian ? ObsidianStyle.Push(settings.Design, Fonts) : default(ObsidianStyle.Scope));
         base.Flags = SentinelModernWindowChrome.UseCustomHeader((ImGuiWindowFlags)(0x20 | (collapsed ? 258 : 0)));
@@ -426,7 +426,7 @@ public sealed class LevesWindow : Window, IDisposable
 
     private void DrawAppearance()
     {
-        int theme = settings.Theme;
+        int theme = Appearance.Resolve(settings.Theme);
         if (usingObsidian)
         {
             ImGui.SetNextItemWidth(Math.Max(80f, ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("Window theme").X - ImGui.GetStyle().ItemInnerSpacing.X));
