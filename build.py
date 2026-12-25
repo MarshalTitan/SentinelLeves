@@ -23,8 +23,13 @@ def prepare():
         with zipfile.ZipFile(target) as z:
             entry, = [n for n in z.namelist() if n.startswith('lib/') and n.endswith('/'+pin['assembly'])]
             (packages/pin['assembly']).write_bytes(z.read(entry))
-    download('https://raw.githubusercontent.com/goatcorp/dalamud-distrib/def51a4c46309bc091803ca4b83df5154387699c/latest.zip',packages/'api.zip','e91ca4fc52599221dd754f54c9c965b17ca8329479047b7da75f44082cdcea96')
-    with zipfile.ZipFile(packages/'api.zip') as sdk:
+    # Match the API used by the published Core assemblies during JIT verification.
+    api = packages / 'dalamud-15.0.5.0.zip'
+    download('https://raw.githubusercontent.com/goatcorp/dalamud-distrib/ab5a79e4759de309924415f2c11ebb7a3f870793/latest.zip', api)
+    data = api.read_bytes()
+    if hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() != 'e0e7b625ac24775cb48ecad3302ed291f563b208':
+        raise ValueError('Dalamud archive differs from the pinned upstream Git blob')
+    with zipfile.ZipFile(api) as sdk:
         sdk.extractall('.sdk')
 
 if __name__ == '__main__':
