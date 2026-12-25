@@ -25,7 +25,7 @@ def prepare():
             (packages/pin['assembly']).write_bytes(z.read(entry))
     # Match the API used by the published Core assemblies during JIT verification.
     api = packages / 'dalamud-15.0.5.0.zip'
-    download('https://raw.githubusercontent.com/goatcorp/dalamud-distrib/ab5a79e4759de309924415f2c11ebb7a3f870793/latest.zip', api)
+    download('https://raw.githubusercontent.com/goatcorp/dalamud-distrib/ab5a79e4759de309924415f2c11ebb7a3f870793/latest.zip', api, '180f92091ce4860db43f8033e3a33c614d6bf57bd1cb6a9f8d1de1b5ee6a114b')
     data = api.read_bytes()
     if hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() != 'e0e7b625ac24775cb48ecad3302ed291f563b208':
         raise ValueError('Dalamud archive differs from the pinned upstream Git blob')
