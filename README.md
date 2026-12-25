@@ -1,6 +1,12 @@
 # Sentinel Leves
 
-Sentinel Leves 0.2.1.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+Sentinel Leves 0.2.2.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+
+## Navigation for local and worldwide runs
+
+Add `https://love.puni.sh/ment.json` to the Dalamud custom repositories and enable **[MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) (MTR) 2.0+** from Puni.sh. Leves uses native IPC. Open **Coverage** to check readiness or copy the repository. Let the territory mesh finish building. A projected landing or objective still needs a usable path at the right height. Review the journal and resume after a failed route. Stop or pause through Hub or use the local controls.
+
+Worldwide travel checks attunement, current gil and your saved maximum fare before casting a teleport. Lifestream still handles the specific city transfers. Leves retains objective-specific NPC, enemy and object checks before interaction. It never uses an unconstrained cross-zone route to bypass those checks. Supervise first runs, particularly landings, city travel and objective handoffs.
 
 ## Efficiency and route assistance
 
@@ -51,7 +57,7 @@ No newly added route has a verified in-game completion. These counts reflect the
 
 1. Search **Browser** by assignment, item, objective or issuer. Use **Filters** for the expansion, zone, job, cost, rewards and eligibility. Select **Add to queue** for each chosen entry. **Start this leve** replaces the selection with a single run.
 2. In **Queue**, reorder entries or repeat individual rows. In **Limits & presets** set the allowance reserve, spending limit, level, achievement or completed journal entry target. Zero disables a limit. Review any preset before starting. Saved character queues return paused after a reload.
-3. Enable paid teleports and set a maximum fare if desired. Movement needs vnavmesh. The flight, combat and optional BossMod settings are shared with local batches. Certain district transfers also need Lifestream. Travel manually when there is no suitable route.
+3. Enable paid teleports and set a maximum fare if desired. Movement needs MappingTheRealm 2.0+. The flight, combat and optional BossMod settings are shared with local batches. Certain district transfers also need Lifestream. Travel manually when there is no suitable route.
 4. **Start queue** checks eligibility and routes to the issuer. For a missing offer, check the NPC category or choose **Skip current leve** after closing dialogue. A skipped entry earns no credit. A defeat waits for revival. Select **Pause** or **Stop** to take control. `/sentinelleves stop` also stops the run.
 5. Delivery stock checks use carried items. **Check storage** reads the optional Sentinel Inventory observations. Retrieve stored items manually. **Open Workshop** prepares a draft. To automate eligible missing crafts, enable order creation in Leves and allow Leves orders in Workshop's Plugins page. Workshop must have an empty queue. A submitted order is managed separately in Workshop and can consume materials. Leves rechecks actual inventory before travel.
 6. Hub can read the queue and use Start, Pause, Resume and Stop. Hub is optional. The existing local batch controls remain available without it.
@@ -74,7 +80,7 @@ Use the [MarshalTitan Sentinel catalog](https://raw.githubusercontent.com/Marsha
 
 ## Try one local battle batch
 
-1. Select **Local battle batches**. Load vnavmesh. Enable TextAdvance to advance NPC conversations automatically. Without it, advance ordinary dialogue yourself.
+1. Select **Local battle batches**. Load MappingTheRealm 2.0+. Enable TextAdvance to advance NPC conversations automatically. Without it, advance ordinary dialogue yourself.
 2. At Rurubana, choose the four-leve shortcut. Set **Run reward limit** to **4** and choose **Auto-attack**. Set the desired difficulty from +0 to +4. Ground movement is sufficient for this test.
 3. Press Start. The plugin checks the journal after each pickup. It takes available selected titles up to the reward limit, free journal slots and spendable allowances. It declines the game’s return offer between objectives and accepts after the last leve. It then claims the batch and repeats until it reaches your reward limit or you press Stop.
 4. Check **Diagnostics** if the run is waiting. Resolve unrelated windows in game. Start can resume a selected active leve or a batch in the journal. A reward counts when its own completion action and journal removal are observed.

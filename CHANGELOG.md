@@ -1,4 +1,10 @@
-# Sentinel Leves 0.2.1.1
+# Sentinel Leves 0.2.2.0
+
+- Enable MappingTheRealm 2.0+ from Puni.sh for local batches and worldwide movement. Copy the repository and check status on Coverage.
+- Cancel old calculations when changing zones. Check every waypoint and final elevation before following a route. Use Hub to pause, resume or stop owned movement.
+- Saved queues, local settings and fare limits carry forward. Continue using Lifestream for supported city transfers. Supervised gameplay verification is pending.
+
+## Sentinel Leves 0.2.1.1
 
 Choose **Prism / Liquid Crystal** in the window theme picker or apply it across plugins from Sentinel Hub. The blue-violet glass, bright text and cyan controls match the default Sentinel Prism finish. Your current appearance stays selected until you change it.
 

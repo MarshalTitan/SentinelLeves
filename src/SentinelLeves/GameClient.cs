@@ -28,7 +28,9 @@ namespace SentinelLeves;
 
 public sealed class GameClient(IDalamudPluginInterface plugin, IClientState state, ICondition condition, IPlayerState playerState, IObjectTable objects, ITargetManager target, IGameGui gui, LeveCatalog catalog) : ILeveClient
 {
-    private readonly Navigation nav = new Navigation(plugin);
+    internal readonly Navigation nav = new(
+        new SentinelCore.Navigation.MtrNavigation(plugin, "SentinelLeves", () => state.TerritoryType,
+            () => objects.LocalPlayer?.Position, "Levequests"), () => state.TerritoryType);
 
     private readonly CombatProvider combat = new CombatProvider(plugin);
 
@@ -316,9 +318,9 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
             message = combat.Detail;
             return false;
         }
-        if (!nav.Ready())
+        if (!nav.Provider.Compatible)
         {
-            message = "vnavmesh is not ready in this territory.";
+            message = "MappingTheRealm 2.0+ required. " + nav.Provider.Status;
             return false;
         }
         message = "";
@@ -415,7 +417,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         }
         if (!nav.Ready())
         {
-            return Wait("Waiting for vnavmesh.");
+            return Wait(nav.Provider.Status);
         }
         IGameObject gameObject = ((destination.NpcId != 0) ? FindNpc(destination) : null);
         Vector3 vector = gameObject?.Position ?? destination.Position;
@@ -460,6 +462,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             return Wait($"Waiting for levemete #{destination.NpcId} to load.");
         }
+        fly &= nav.Provider.CanFly;
         if (fly && !Mounted && num >= 45f && mountAttempts < 2)
         {
             nav.Stop();
@@ -488,6 +491,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                         {
                             nav.Stop();
                             airborneDeparture = true;
+                            nav.Provider.Report("TakeoffFailed");
                             return Wait("Flight did not start. Switching to a ground route.");
                         }
                     }

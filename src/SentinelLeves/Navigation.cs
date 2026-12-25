@@ -1,235 +1,168 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Dalamud.Plugin;
-using Dalamud.Plugin.Ipc.Exceptions;
+using SentinelCore.Navigation;
 
 namespace SentinelLeves;
 
-internal sealed class Navigation(IDalamudPluginInterface plugin)
+// One caller for local and worldwide routes. A projected point is only a
+// candidate. Require a complete path to its elevation before taking control.
+internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
 {
     private Task<List<Vector3>>? query;
-
     private CancellationTokenSource? cancellation;
-
     private Vector3? lastWaypoint;
-
     private Vector3 destination;
-
     private Vector3 progressPosition;
-
     private long lastProgress;
-
     private bool currentFlight;
-
     private int failures;
-
+    private long retryAt;
+    private uint zone;
     public bool LastFailureWasPath { get; private set; }
+    public string Detail { get; private set; } = "MappingTheRealm idle";
+    internal MtrNavigation Provider => provider;
 
-    public string Detail { get; private set; } = "vnavmesh idle";
-
-    public bool Ready()
+    public void Tick()
     {
-        return plugin.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady").InvokeFunc();
+        provider.Tick();
+        var current = territory();
+        if (zone != current)
+        {
+            zone = current;
+            Reset();
+        }
+        if (query != null && !Ready())
+            DisposeQuery();
     }
 
-    private List<Vector3> Waypoints()
-    {
-        return plugin.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints").InvokeFunc();
-    }
-
-    public Vector3? Floor(Vector3 near)
-    {
-        return plugin.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor").InvokeFunc(near, arg2: false, 2f);
-    }
-
+    public bool Ready() => provider.IsReady && !provider.Blocked;
+    public Vector3? Floor(Vector3 near) => provider.Floor(near, false, 2f);
     public Vector3? Project(Vector3 near, float searchRadius, float height)
-    {
-        return plugin.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable").InvokeFunc(near, searchRadius, height);
-    }
+        => provider.NearestReachable(near, searchRadius, height);
 
     public Step Move(Vector3 from, Vector3 to, bool flight)
     {
         LastFailureWasPath = false;
-        if (!Valid(to))
-        {
-            Detail = "Navigation destination is unavailable.";
-            return Step.Blocked;
-        }
-        if (!Ready())
-        {
-            Detail = "Waiting for vnavmesh to load the territory.";
-            return Step.Waiting;
-        }
+        if (!Valid(from) || !Valid(to))
+            return Block("Navigation destination is unavailable.");
+        if (!Ready()) return Wait(provider.Status);
         if (currentFlight != flight || Vector3.DistanceSquared(destination, to) > 4f)
         {
-            Stop();
+            Reset();
             destination = to;
             currentFlight = flight;
-            failures = 0;
         }
-        long tickCount = Environment.TickCount64;
-        List<Vector3> list = Waypoints();
-        Vector3? vector;
-        if (list.Count > 0)
+        var now = Environment.TickCount64;
+        if (lastWaypoint.HasValue)
         {
-            vector = lastWaypoint;
-            if (vector.HasValue)
+            if (!provider.Owns)
             {
-                if (!(list[list.Count - 1] != lastWaypoint.Value))
-                {
-                    if (Vector3.DistanceSquared(from, progressPosition) >= 0.36f)
-                    {
-                        progressPosition = from;
-                        lastProgress = tickCount;
-                    }
-                    if (tickCount - lastProgress < 9000)
-                    {
-                        Detail = (flight ? "Following the flight path." : "Following the ground path.");
-                        return Step.Waiting;
-                    }
-                    Stop();
-                    return Failed("Movement stalled.");
-                }
+                lastWaypoint = null;
+                return Failed("Route stopped before the required arrival.");
             }
-            Detail = "vnavmesh is already moving for another owner.";
+            if (Vector3.DistanceSquared(from, progressPosition) >= 0.36f)
+            {
+                progressPosition = from;
+                lastProgress = now;
+            }
+            if (now - lastProgress < 9000)
+                return Wait(flight ? "Following the flight path." : "Following the ground path.");
+            Stop();
+            provider.Report("MovementStalled");
+            return Failed("Movement stalled.");
+        }
+        if (failures >= 3)
+        {
+            LastFailureWasPath = true;
             return Step.Blocked;
         }
-        vector = lastWaypoint;
-        if (vector.HasValue)
-        {
-            lastWaypoint = null;
-            return Failed("Route stopped before the required arrival.");
-        }
+        if (now < retryAt) return Step.Waiting;
         if (query == null)
         {
-            if (plugin.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress").InvokeFunc())
-            {
-                Detail = "Another vnavmesh move request is pending.";
-                return Step.Blocked;
-            }
-            cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(18L));
-            query = plugin.GetIpcSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>("vnavmesh.Nav.PathfindCancelable").InvokeFunc(from, to, flight, cancellation.Token);
-            Detail = (flight ? "Calculating a flight path." : "Calculating a ground path.");
-            return Step.Waiting;
+            if (provider.Busy) return Wait("Waiting for other movement to finish.");
+            cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+            query = provider.Calculate(from, to, flight, cancellation.Token);
+            return Wait(flight ? "Calculating a flight path." : "Calculating a ground path.");
         }
-        if (!query.IsCompleted)
-        {
-            CancellationTokenSource? cancellationTokenSource = cancellation;
-            if (cancellationTokenSource == null || !cancellationTokenSource.IsCancellationRequested)
-            {
-                return Step.Waiting;
-            }
-        }
-        List<Vector3> list2 = (query.IsCompletedSuccessfully ? query.Result : null);
-        _ = query.Exception;
+        if (!query.IsCompleted && cancellation?.IsCancellationRequested != true) return Step.Waiting;
+        var path = query.IsCompletedSuccessfully && cancellation?.IsCancellationRequested == false ? query.Result : null;
         DisposeQuery();
-        if (list2 != null && list2.Count != 0)
-        {
-            if (Valid(list2[list2.Count - 1]))
-            {
-                if (!(Vector3.DistanceSquared(list2[list2.Count - 1], to) > 4f))
-                {
-                    StartPath(from, list2, flight);
-                    return Step.Waiting;
-                }
-            }
-        }
-        return Failed("vnavmesh found no usable route.");
+        if (!CompletePath(path, to))
+            return Failed("MappingTheRealm found no usable route to this elevation.");
+        return StartPath(from, path!, flight);
     }
+
+    internal static bool CompletePath(List<Vector3>? path, Vector3 to)
+        => Valid(to) && path is { Count: > 0 } && path.TrueForAll(Valid) && Vector3.DistanceSquared(path[^1], to) <= 4f;
 
     public Step Descend(Vector3 from, Vector3 floor)
     {
-        Vector3 vector = floor;
-        vector.Y = floor.Y - 1.2f;
-        Vector3 vector2 = vector;
-        if (query != null || lastWaypoint != vector2)
+        if (!Ready()) return Wait(provider.Status);
+        var target = floor - new Vector3(0, 1.2f, 0);
+        if (query != null || lastWaypoint != target)
         {
             Stop();
-            if (Waypoints().Count > 0)
-            {
-                Detail = "Another vnavmesh move interrupted the landing.";
-                return Step.Blocked;
-            }
-            int num = 1;
-            List<Vector3> list = new List<Vector3>(num);
-            CollectionsMarshal.SetCount(list, num);
-            CollectionsMarshal.AsSpan(list)[0] = vector2;
-            StartPath(from, list, flight: true);
+            if (!Valid(target) || provider.Landable(floor) == false)
+                return Block("MappingTheRealm could not confirm a safe landing.");
+            return StartPath(from, [target], true);
         }
-        else
+        if (Environment.TickCount64 - lastProgress > 9000)
         {
-            List<Vector3> list2 = Waypoints();
-            if (list2 != null && list2.Count > 0)
-            {
-                if (list2[list2.Count - 1] != vector2)
-                {
-                    Detail = "Another vnavmesh move interrupted the landing.";
-                    return Step.Blocked;
-                }
-            }
-            if (Environment.TickCount64 - lastProgress > 9000)
-            {
-                Stop();
-                Detail = "The mount did not touch down at the landing point.";
-                return Step.Blocked;
-            }
+            Stop();
+            provider.Report("LandingFailed");
+            return Block("The mount did not touch down at the landing point.");
         }
-        Detail = "Descending with normal movement controls.";
-        return Step.Waiting;
+        return Wait("Descending with normal movement controls.");
     }
 
     public void Reset()
     {
         Stop();
         failures = 0;
+        retryAt = 0;
         LastFailureWasPath = false;
     }
 
     public void Stop()
     {
         DisposeQuery();
-        Vector3? vector = lastWaypoint;
         lastWaypoint = null;
-        if (!vector.HasValue)
-        {
-            return;
-        }
-        try
-        {
-            List<Vector3> list = Waypoints();
-            if (list.Count > 0)
-            {
-                if (list[list.Count - 1] == vector.Value)
-                {
-                    plugin.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
-                }
-            }
-        }
-        catch (IpcError)
-        {
-        }
+        if (provider.Owns) provider.Stop();
     }
 
-    private void StartPath(Vector3 from, List<Vector3> path, bool flight)
+    private Step StartPath(Vector3 from, List<Vector3> path, bool flight)
     {
+        if (!provider.Follow(path, flight))
+            return provider.Blocked || provider.Busy ? Wait(provider.Status) : Failed("MappingTheRealm declined the route.");
         progressPosition = from;
         lastProgress = Environment.TickCount64;
-        lastWaypoint = path[path.Count - 1];
-        plugin.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo").InvokeAction(path, flight);
+        lastWaypoint = path[^1];
+        return Step.Waiting;
+    }
+
+    private Step Wait(string message)
+    {
+        Detail = message;
+        return Step.Waiting;
+    }
+
+    private Step Block(string message)
+    {
+        Detail = message;
+        return Step.Blocked;
     }
 
     private Step Failed(string reason)
     {
         LastFailureWasPath = true;
         Detail = $"{reason} Attempt {++failures} of 3.";
-        if (failures < 3)
-        {
-            return Step.Waiting;
-        }
+        retryAt = Environment.TickCount64 + 750 * failures;
+        if (failures < 3) return Step.Waiting;
+        provider.Report("PathFailed");
+        if (!currentFlight) provider.Pause();
         return Step.Blocked;
     }
 
@@ -237,26 +170,15 @@ internal sealed class Navigation(IDalamudPluginInterface plugin)
     {
         cancellation?.Cancel();
         cancellation?.Dispose();
-        Task<List<Vector3>> task = query;
-        if (task != null && !task.IsCompleted)
-        {
-            task.ContinueWith((Task<List<Vector3>> t) => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-        }
+        if (query != null)
+            _ = query.ContinueWith(t => { _ = t.Exception; }, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         cancellation = null;
         query = null;
     }
 
-    public static bool Valid(Vector3 p)
-    {
-        if (float.IsFinite(p.X) && float.IsFinite(p.Y))
-        {
-            return float.IsFinite(p.Z);
-        }
-        return false;
-    }
+    public static bool Valid(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
 
     public static float Horizontal(Vector3 a, Vector3 b)
-    {
-        return Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z));
-    }
+        => Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z));
 }

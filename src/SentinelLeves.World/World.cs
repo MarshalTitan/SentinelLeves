@@ -22,6 +22,7 @@ using Lumina.Excel.Sheets;
 using SentinelCore;
 using SentinelCore.Diagnostics;
 using SentinelCore.Ipc;
+using SentinelCore.Navigation;
 using SentinelCore.UI;
 
 namespace SentinelLeves;
@@ -134,6 +135,15 @@ public static partial class World
 
     private static GameClient client => host.client;
 
+    private static MtrNavigation NavigationService => client.nav.Provider;
+    private static string? controlRequest;
+
+    private static void ReleaseLease()
+    {
+        NavigationService.Release();
+        lease.Release();
+    }
+
     private static Workflow native => host.workflow;
 
     private static Settings settings => host.window.settings;
@@ -169,6 +179,12 @@ public static partial class World
 
     private unsafe static bool Travel(RoutePoint dest, long now)
     {
+        if (NavigationService.Blocked || !NavigationService.Reserve("Worldwide leves") ||
+            (NavigationService.Busy && !NavigationService.Owns))
+        {
+            Wait(NavigationService.Status);
+            return false;
+        }
         if (client.DialogueOpen || client.InCombat)
         {
             Wait("Finish combat and any open dialogue.");
@@ -196,12 +212,14 @@ public static partial class World
                 host.signals.Emit(SignalKind.TravelSucceeded);
             }
             travelAt = 0L;
-            if (client.Approach(dest, settings.Fly) == Step.Done)
+            var arrivalStep = client.Approach(dest, settings.Fly);
+            if (arrivalStep == Step.Done)
             {
                 Run("At the selected destination.");
                 return true;
             }
-            Run(client.Detail);
+            if (arrivalStep == Step.Blocked) Pause(client.Detail);
+            else Run(client.Detail);
             return false;
         }
         string valueOrDefault = atlas.ZoneNames.GetValueOrDefault(dest.Territory, "zone #" + dest.Territory);
@@ -265,8 +283,9 @@ public static partial class World
                 Vector3 position = objects.LocalPlayer.Position;
                 if (Vector2.Distance(new Vector2(value.X, value.Z), new Vector2(position.X, position.Z)) > 7f)
                 {
-                    client.Approach(new RoutePoint(item, 0u, new Vector3(value.X, position.Y, value.Z)), fly: false, 6f);
-                    Run("Approaching the aetheryte plaza.");
+                    if (client.Approach(new RoutePoint(item, 0u, new Vector3(value.X, position.Y, value.Z)), fly: false, 6f) == Step.Blocked)
+                        Pause(client.Detail);
+                    else Run("Approaching the aetheryte plaza.");
                     return false;
                 }
             }
@@ -392,7 +411,7 @@ public static partial class World
             if (lease.IsHeld)
             {
                 client.ReleaseControls();
-                lease.Release();
+                ReleaseLease();
             }
             if (!state.WaitingOrder)
             {
@@ -550,7 +569,11 @@ public static partial class World
                 Label($"{atlas.Rows.Count:N0} named levequests · {atlas.Rows.Values.Count((Entry x) => x.Prepared)} routes implemented, awaiting testing · {atlas.Errors} unreadable records.");
                 Label($"{atlas.Rows.Values.Count((Entry x) => x.Route != null)} combat routes · {atlas.Rows.Values.Count((Entry x) => x.Gather)} gathering routes · {atlas.Rows.Values.Count((Entry x) => x.Delivery)} delivery routes");
                 Label("Implemented routes run pickup through reward verification. No newly added route has been verified live. Partial routes assist with travel and supported steps. Complete any remaining objectives in game.");
-                Label("Flight uses the existing flight setting. Cross-zone travel needs an attuned destination and a fare within your limit. Certain city transfers need Lifestream. vnavmesh is required for movement.");
+                Label("Flight uses the existing flight setting. Cross-zone travel needs an attuned destination and a fare within your limit. Certain city transfers need Lifestream. Movement uses MappingTheRealm (MTR) 2.0+ from Puni.sh.");
+                Label($"MappingTheRealm {NavigationService.Version} · {NavigationService.Status}");
+                if (ImGui.Button("Copy Puni.sh repository")) ImGui.SetClipboardText(MtrNavigation.Repository);
+                Row();
+                if (ImGui.Button("Copy MTR source")) ImGui.SetClipboardText(MtrNavigation.Source);
                 Label("An eligible leve can still be absent from the offer rotation. If a category or large-scale menu is unavailable, select the exact leve manually or skip it in Queue.");
                 Label("Stock from retainers or saddlebags is informational. Move it to your backpack before delivery. Achievement stops require the character’s achievement data to have loaded.");
                 break;
@@ -1082,6 +1105,8 @@ public static partial class World
         objects = list;
         icons = new GameIcons(texture, data);
         lease = new SentinelActivityLease("SentinelLeves");
+        controlRequest = null;
+        NavigationService.OnControl = command => controlRequest = command;
         loaded = true;
         port = new WorkflowPort(p.plugin, "SentinelLeves", Read, Control);
         native.Observation += NativeObservation;
@@ -1111,6 +1136,7 @@ public static partial class World
         {
             return;
         }
+        NavigationService.OnControl = null;
         native.Observation -= NativeObservation;
         SwitchLedger("");
         planning?.Dispose();
@@ -1220,7 +1246,7 @@ public static partial class World
             {
                 client.ReleaseControls();
             }
-            lease.Release();
+            ReleaseLease();
         }
         SwitchLedger("");
         state = new State();
@@ -1330,7 +1356,7 @@ public static partial class World
             }
             finally
             {
-                lease.Release();
+                ReleaseLease();
             }
         }
         host.signals.Emit(SignalKind.Paused);
@@ -1353,7 +1379,7 @@ public static partial class World
         {
             client.ReleaseControls();
         }
-        lease.Release();
+        ReleaseLease();
         ResetStep();
         Persist();
         host.signals.Emit(SignalKind.Stopped);
@@ -1368,7 +1394,7 @@ public static partial class World
                 End("Queue stopped.");
             }
             paused = false;
-            lease.Release();
+            ReleaseLease();
         }
     }
 
@@ -1383,6 +1409,7 @@ public static partial class World
             message = "Finish or stop any active automation first.";
             return true;
         }
+        NavigationService.Reset();
         return false;
     }
 
@@ -1411,6 +1438,7 @@ public static partial class World
         }
         if (verb == "Resume" && paused && (state.Active || native.Running) && lease.TryAcquire())
         {
+            NavigationService.Reset();
             paused = false;
             next = 0L;
             travelAt = 0L;
@@ -1422,6 +1450,7 @@ public static partial class World
         {
             return false;
         }
+        NavigationService.Reset();
         plan.Normalize();
         state.Start(atlas.Rows, client.Territory);
         ResetStep();
@@ -1432,7 +1461,7 @@ public static partial class World
         if (!Persist())
         {
             state.Active = false;
-            lease.Release();
+            ReleaseLease();
             return false;
         }
         Run("Checking eligibility.");
@@ -1448,6 +1477,23 @@ public static partial class World
         }
         try
         {
+            if (controlRequest is { } command)
+            {
+                controlRequest = null;
+                if (state.Active || native.Running)
+                {
+                    switch (command)
+                    {
+                        case "cancel": case "stop": host.Stop(); return true;
+                        case "pause":
+                            if (client.nav.LastFailureWasPath) Pause(client.nav.Detail);
+                            else if (NavigationService.Error.Length != 0) Pause("MappingTheRealm · " + NavigationService.Error);
+                            else Control("Pause");
+                            return true;
+                        case "resume": case "retry": Control("Resume"); break;
+                    }
+                }
+            }
             long tickCount = Environment.TickCount64;
             if (tickCount < next)
             {
@@ -1473,7 +1519,7 @@ public static partial class World
             {
                 if (!native.Running && lease.IsHeld)
                 {
-                    lease.Release();
+                    ReleaseLease();
                 }
                 return false;
             }
@@ -1522,7 +1568,7 @@ public static partial class World
             else
             {
                 next = Environment.TickCount64 + 5000;
-                lease.Release();
+                ReleaseLease();
             }
             return true;
         }
@@ -1733,6 +1779,11 @@ public static partial class World
             if (!lease.TryAcquire())
             {
                 Wait("Waiting for other automation to release control.");
+                return;
+            }
+            if (NavigationService.Blocked || !NavigationService.Reserve("Worldwide leves"))
+            {
+                Wait(NavigationService.Status);
                 return;
             }
             if (!client.Overworld && !flag)

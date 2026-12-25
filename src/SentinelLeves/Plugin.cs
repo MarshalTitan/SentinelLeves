@@ -116,6 +116,7 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
         {
         }
         Stop();
+        client.nav.Provider.Dispose();
         signals.Dispose();
         windows.RemoveAllWindows();
         window.Dispose();
@@ -166,13 +167,14 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
         {
             signals.Emit(SignalKind.Error);
             log.Error(ex, "Sentinel Leves could not start.");
-            workflow.Stop("Start checks failed (" + ex.GetType().Name + "). Check the vnavmesh connection and plugin log.");
+            workflow.Stop("Start checks failed (" + ex.GetType().Name + "). Check the MappingTheRealm connection and plugin log.");
         }
     }
 
     public void Stop()
     {
         World.Cancel();
+        client.nav.Provider.Release();
         if (workflow.Running)
         {
             workflow.Stop();
@@ -186,16 +188,19 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
 
     private void Update(IFramework _)
     {
+        client.nav.Tick();
         if (World.Hold())
         {
             return;
         }
         long tickCount = Environment.TickCount64;
-        if (!workflow.Running || tickCount < nextTick)
+        if (!workflow.Running || tickCount < nextTick || client.nav.Provider.Blocked)
         {
             return;
         }
         nextTick = tickCount + 160;
+        if (!client.nav.Provider.Reserve("Levequests"))
+            return;
         Phase phase = workflow.Phase;
         bool waiting = workflow.Waiting;
         int num = workflow.Pending + workflow.AwaitingReward;

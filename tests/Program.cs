@@ -68,3 +68,15 @@ var directory = Assembly.LoadFrom(Path.Combine(stage,"SentinelCore.dll")).GetTyp
 if (directory.GetMethod("Find")!.Invoke(null,new object[]{"SentinelLeves"}) == null)
     throw new InvalidDataException("Missing Hub registration");
 Parity.Check(stage, ".deps/baseline");
+
+// Reject partial/wrong-height routes, including corrupt intermediate vertices.
+var complete = plugins[0].GetType("SentinelLeves.Navigation", true)!
+    .GetMethod("CompletePath", BindingFlags.NonPublic | BindingFlags.Static)!;
+var goal = new System.Numerics.Vector3(4, 11, 6);
+bool ValidPath(params System.Numerics.Vector3[] path) =>
+    (bool)complete.Invoke(null, [path.ToList(), goal])!;
+if (!ValidPath(goal) || !ValidPath(goal with { Y=9 }) ||
+    ValidPath() || ValidPath(goal with { Y=8.99f }) ||
+    ValidPath(goal with { X=float.NaN }, goal) || ValidPath(goal with { Z=float.PositiveInfinity }))
+    throw new InvalidDataException("Leve path safety regression");
+Console.WriteLine("MTR route endpoint, elevation, partial and invalid waypoint tests passed.");
