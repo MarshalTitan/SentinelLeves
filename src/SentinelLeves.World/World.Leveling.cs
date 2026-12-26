@@ -125,7 +125,7 @@ public static partial class World
         if(e.Unlocks.Length>0 && !e.Unlocks.Any(u=>QuestManager.IsQuestComplete(u.Id)))return false;
         if(plan.Goal>0 && atlas!.Achievements.ContainsKey((uint)plan.Goal) &&
            (!e.Goals.Contains((uint)plan.Goal) || atlas.UniqueGoals.Contains((uint)plan.Goal) && History(e.Id)))return false;
-        if(!plan.Teleport && e.Issuer?.Point.Territory!=client.Territory && !e.Gather && !e.Delivery)return false;
+        if(!plan.Teleport && (e.Issuer?.Point.Territory!=client.Territory || e.Destination?.Point.Territory!=client.Territory))return false;
         return true;
     }
 
@@ -222,9 +222,10 @@ public static partial class World
     {
         if(atlas==null)return false;
         if(recipeLoad is {IsCompleted:false}) { Wait("Checking recipe data.");return false; }
-        available=RankJobs();
+        RefreshJobs(true);
         foreach(var pair in state.Support.ToArray())
             if(knownJobs.GetValueOrDefault(pair.Key).Level>=pair.Value) {state.Support.Remove(pair.Key);state.Excluded.Clear();}
+        available=RankJobs();nextRanking=Environment.TickCount64+5000;
         if(available.Length==0)
         {
             string reason=plan.Targets.Any(t=>t>0) && plan.Priority.All(j=>Desired(j)<=knownJobs.GetValueOrDefault(j).Level)
@@ -234,7 +235,7 @@ public static partial class World
         }
         var choice=available[0];
         state.Leveling=state.Full=true;
-        state.Job=choice.Job;state.Target=choice.Target;
+        state.Job=choice.Job;state.Target=choice.Target;state.PickedLevel=choice.Level;
         state.Queue=new(){choice.Leve.Id};state.Index=0;state.Active=true;
         state.NextRoute();
         state.WaitingOrder=false;

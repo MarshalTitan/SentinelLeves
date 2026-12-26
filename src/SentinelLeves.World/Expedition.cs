@@ -59,7 +59,7 @@ internal sealed partial class State
     public HashSet<ushort> Stars = new();
     public Dictionary<ushort,Sample> Observed=new();
     public bool NeedsReview, FutureReady;
-    public int Deferred;
+    public int Deferred, PickedLevel, PreparedWindow;
     public long NetAtEnd, EndTime;
     public bool Tracker, Locked, Leveling, PrepareOnly, Full, Armed, ResumeAfterReload;
     public long SessionStart, StopAt, GilAtStart=-1, SpentGil, Day, Week, LastStart;
@@ -74,7 +74,7 @@ internal sealed partial class State
     public long BaseXp=-1;
     public void ResetSession()
     {
-        Deferred=0;NeedsReview=FutureReady=false;NetAtEnd=EndTime=0;
+        PickedLevel=Deferred=0;NeedsReview=FutureReady=false;NetAtEnd=EndTime=0;
         Leveling=PrepareOnly=Full=false;
         Job=Target=OrderDone=OrderTotal=OrderSpend=Failed=Runs=0;
         SpentGil=0;
@@ -161,6 +161,12 @@ internal static class Expedition
             ready++;
         }
         return new(cost,hand,ready,runs,demand.Values.ToArray());
+    }
+    public static bool Received(IEnumerable<Demand> products,Func<Demand,int> read)
+    {
+        var grouped=products.GroupBy(x=>x.Item).ToArray();
+        return grouped.Length>0 && grouped.All(group=>group.All(x=>x.Quantity>0) &&
+            read(group.First())>=group.Sum(x=>(long)x.Quantity));
     }
     public static int YieldOperations(int demand,int available,int yield)
         => demand<=available ? 0 : checked(1+(demand-available-1)/Math.Max(1,yield));

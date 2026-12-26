@@ -88,7 +88,7 @@ public static partial class World
             int budget=(int)Math.Max(0,plan.MaxGil-state.SpentGil);
             var json=JsonSerializer.Serialize(new {
                 Action=verb, Id=key, Character=owner, Items=items??state.Requested,
-                plan.RequireHq,plan.PreferHq,plan.PreserveHq,plan.Gather,plan.Storage,plan.Hunt,
+                plan.Teleport,plan.Fare,plan.RequireHq,plan.PreferHq,plan.PreserveHq,plan.Gather,plan.Storage,plan.Hunt,
                 Buy=plan.Buy && budget>0 && plan.Mode!=4, MaxGil=budget, plan.MinGil,
                 Job=state.Active && state.Leveling ? state.Job:0, Target=state.Active && state.Leveling ? state.Target:0
             });
@@ -152,7 +152,7 @@ public static partial class World
         state.OrderState=reply.State;
         if(reply.Spent>=state.OrderSpend)
         {state.SpentGil+=reply.Spent-state.OrderSpend;state.OrderSpend=reply.Spent;}
-        if(reply.State is "Cancelled" or "Complete" or "Target")EndOrder(reply.State);
+        if(reply.State=="Cancelled" || command=="Cancel" && reply.State is ("Complete" or "Target"))EndOrder(reply.State);
     }
 
     // An uncertain response never creates a fresh order. Persist the identity before
@@ -181,6 +181,21 @@ public static partial class World
         state.OrderMessage=reply.Message;
         if(reply.State is "Complete" or "Target" or "Cancelled")
         {
+            if(reply.State=="Complete")
+            {
+                if(FreeSlots()<0){Wait("Waiting to verify production against loaded bags.");return true;}
+                var proof=BatchCall("Preview",state.Requested);
+                if(proof?.State!="Preview")
+                {Wait("Waiting for Workshop reservations before verifying products.");return true;}
+                balances.Clear();
+                if(state.Requested.Count==0 || state.Requested.Any(x=>!atlas!.Rows.TryGetValue(x.Leve,out var row) ||
+                    !row.Materials.Any(m=>m.Id==x.Item)) ||
+                    !Expedition.Received(state.Requested,d=>FinalStock(atlas!.Rows[d.Leve].Materials.First(m=>m.Id==d.Item))))
+                {
+                    Pause("Workshop receipt differs from available products. No automatic reorder. Review stock and reservations.");
+                    return true;
+                }
+            }
             EndOrder(reply.State);
             if(!Persist()){Pause("Save failed after Workshop handoff.");return true;}
             RefreshJobs(true);
@@ -189,16 +204,16 @@ public static partial class World
             {
                 if(knownJobs.GetValueOrDefault(state.Job).Level>=state.Target)
                 {PickNext(false);return true;}
-                var choice=available.FirstOrDefault();
-                if(choice==null || choice.Level!=knownJobs.GetValueOrDefault(state.Job).Level)
+                if(state.PickedLevel!=knownJobs.GetValueOrDefault(state.Job).Level)
                 {PickNext(false);return true;}
             }
-            foreach(var demand in RequiredRows(true).SelectMany(row=>row.Materials))
-                if(EligibleStock(demand)<0){Pause("Check the carried quantities after Workshop.");return true;}
-            if(reply.State=="Complete" && e.Materials.Any(i=>EligibleStock(i)<i.Count*state.HandInsRemaining(e)))
-            {Pause("Workshop receipt differs from carried stock. No automatic reorder.");return true;}
+            if(reply.State=="Target")
+            {Pause("Recheck the leveling target and current job before continuing.");return true;}
             message="Production verified. Rechecking job, level and journal.";
-            if(state.PrepareOnly)End("Preparation finished. Review stock before accepting leves.");
+            if(state.PrepareOnly)
+                End(state.PreparedWindow<state.Queue.Count-state.Index
+                    ? $"Verified a smaller batch of {state.PreparedWindow} entries. Review remaining products in Materials."
+                    : "Preparation finished. All requested products verified in bags.");
             return true;
         }
         if(reply.State is "Paused" or "Blocked")
@@ -236,11 +251,12 @@ public static partial class World
         if(preview!=null)review=preview;
         if(!reservesValid)
         {GiveWay();Wait("Workshop reservations unavailable. Refresh the production plan.");return false;}
+        state.PreparedWindow=required.Runs;
         bool need=required.Items.Any(d=>FinalStock(RequiredItem(d.Item))<d.Quantity);
         if(!need)
         {
             state.WaitingOrder=false;
-            if(state.PrepareOnly){End("Preparation complete. All products in this batch are carried.");return false;}
+            if(state.PrepareOnly){End($"Prepared {required.Runs} of {state.Queue.Count-state.Index} entries. Review Materials before starting.");return false;}
             return true;
         }
         if(plan.StockOnly || !state.Full && !plan.AutoWorkshop)
@@ -287,7 +303,7 @@ public static partial class World
     {
         state.Calendar(Now);
         state.CompletedDay++;state.CompletedWeek++;
-        state.Runs++;state.Failed=state.Deferred=0;state.FutureReady=false;state.Excluded.Clear();
+        state.Runs++;nextRanking=0;state.Failed=state.Deferred=0;state.FutureReady=false;state.Excluded.Clear();
         if(!state.Leveling || state.BaseXp<0)return;
         RefreshJobs(true);
         var xp=JobXp(state.Job);
@@ -310,6 +326,7 @@ public static partial class World
             review=n.Items.Length>0 ? BatchCall("Preview",n.Items):null;
             message=review?.Message??"Showing carried quantities. Workshop preview unavailable.";
         }
+        if(requestedStart!="" && (state.Active || native.Running))requestedStart="";
         if(!state.Active && !native.Running && requestedStart!="")
         {
             string intent=requestedStart;requestedStart="";
@@ -340,7 +357,7 @@ public static partial class World
             {
                 RefreshJobs();
                 if(state.Leveling && (recalc || knownJobs.GetValueOrDefault(state.Job).Level>=state.Target ||
-                    available.Length==0 || available[0].Level!=knownJobs.GetValueOrDefault(state.Job).Level))
+                    state.PickedLevel!=knownJobs.GetValueOrDefault(state.Job).Level))
                 {recalc=false;PickNext(false);return true;}
                 recalc=false;
             }
@@ -367,13 +384,18 @@ public static partial class World
                 return true;
             }
         }
+        if(!accepted && e.Delivery && !Delivery.Supported(e))
+        {
+            if(!Defer(e,"unverified destination"))Pause("The game sheet has no verified recipient and product pairing.");
+            return true;
+        }
         if(accepted && state.Leveling && plan.StopAccepted && !arrival && !opening)
         {
             RefreshJobs();
             if(knownJobs.GetValueOrDefault(state.Job).Level>=state.Target)
             {End("Target reached. Accepted leve kept in journal.");return true;}
         }
-        if(!accepted && !UnlockReady(e) && Expedition.JobOf(e)!=0)
+        if(!accepted && !opening && !UnlockReady(e) && Expedition.JobOf(e)!=0)
         {
             RefreshJobs(true);
             if(!UnlockReady(e)){if(Defer(e,"check unlocks"))return true;Wait($"Check the job level and unlocks for {e.Title}.");return true;}

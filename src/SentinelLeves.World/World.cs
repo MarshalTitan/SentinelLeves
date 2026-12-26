@@ -1380,17 +1380,30 @@ public static partial class World
         return false;
     }
 
+    private static bool SafePause()
+    {
+        if(state.BatchId.Length==0)return true;
+        var child=WorkflowPort.Read(host.plugin,"SentinelWorkshop");
+        return child is not { Dependency:"SentinelLeves", Phase:"Running" or "Waiting", CanPause:false };
+    }
+
+    private static bool StartReady()=>Editing && IsLive && path!="" && atlas!=null &&
+        client.Available && !client.Dead && (plan.AutoLevel
+            ? plan.Targets.Any(x=>x>0) && recipeLoad is {IsCompletedSuccessfully:true}
+            : plan.Items.Count>0 && plan.Items.All(id=>atlas.Rows.ContainsKey(id)));
+
     private static WorkflowState Read()
     {
         bool flag = state.Active || native.Running;
         string text = (paused ? "Paused" : ((!flag) ? "Idle" : ((!native.Running) ? phase : (native.Waiting ? "Waiting" : "Running"))));
-        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop && !state.Leveling) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && (plan.Items.Count > 0 || plan.AutoLevel && plan.Targets.Any(x=>x>0)) && atlas != null, flag && !paused, paused, flag);
+        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop && !state.Leveling) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.BatchId.Length>0 ? "SentinelWorkshop" : "", "", StartReady(), flag && !paused && SafePause(), paused, flag);
     }
 
     private static bool Control(string verb)
     {
         if (verb == "Stop")
         {
+            requestedStart="";
             host.Stop();
             return true;
         }
@@ -1400,6 +1413,7 @@ public static partial class World
         }
         if (verb == "Pause" && (state.Active || native.Running) && !paused)
         {
+            if(!SafePause()){message="Workshop is finishing an action. Pause when it is safe or use Stop.";return false;}
             Pause("Paused. Resume to continue.");
             return true;
         }

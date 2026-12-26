@@ -272,6 +272,10 @@ internal static class Parity
                 b=Batch(turns-1,_=>true);
                 Assert(N(b,"Allowances")==cost*(runs-1) && N(b,"HandIns")==runs*turns-1,"credit only once");
             }
+            var sent=Many("Demand",New("Demand",10u,10,(ushort)1),New("Demand",11u,3,(ushort)2),New("Demand",11u,3,(ushort)3));
+            bool Received(int a,int b)=>(bool)Call("Expedition","Received",sent,
+                new Func<object,int>(d=>(uint)Get(d,"Item")! ==10u?a:b))!;
+            Assert(Received(10,6) && !Received(10,3) && !Received(9,20) && !Received(10,-1),"all received, no borrowed stock");
             int Eligible()=>(int)Call("Expedition","Eligible",plan,item,2,3)!;
             Assert(Eligible()==5,"ordinary stock");Set(plan,"RequireHq",true);
             Assert(Eligible()==3,"HQ only");Set(plan,"PreserveHq",true);Call(plan,"Normalize");

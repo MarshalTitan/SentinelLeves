@@ -19,7 +19,24 @@ public static partial class World
     private static IEnumerable<ActivityOffer> Suggestions()
     {
         if (!IsLive || !client.Available || client.Dead || state.Active || native.Running ||
-            atlas == null || plan.Items.Count == 0 || !client.Overworld) yield break;
+            atlas == null || !client.Overworld || state.BatchId.Length>0) yield break;
+        if(plan.AutoLevel)
+        {
+            if(recipeLoad is not { IsCompletedSuccessfully:true } || Complete(plan.Goal))yield break;
+            if(Environment.TickCount64>=nextRanking)
+            {nextRanking=Environment.TickCount64+5000;available=RankJobs();}
+            if(available.FirstOrDefault() is {} choice &&
+               (JournalHas(choice.Leve.Id) || client.Allowances-choice.Leve.Cost>=state.Reserve))
+            {
+                yield return new ActivityOffer("Leve",$"Level {Expedition.Code(choice.Job)} to {choice.Target}",
+                    $"{choice.Leve.Title} · review the configured leveling queue.",
+                    $"Estimated {choice.Xp:N0} XP per run · {choice.Stocked} held · {choice.Short} missing",
+                    Math.Clamp((choice.Seconds+59)/60,1,1440),client.Allowances>=97?92:50,65,
+                    RowId:choice.Leve.Id,Territory:choice.Leve.Issuer!.Point.Territory,Job:(uint)choice.Job,Level:choice.Level);
+            }
+            yield break;
+        }
+        if(plan.Items.Count==0)yield break;
         var first = plan.Order(atlas.Rows, client.Territory).FirstOrDefault();
         if (!atlas.Rows.TryGetValue(first, out var e) || !e.Prepared) yield break;
         bool accepted = JournalHas(first);
@@ -47,6 +64,13 @@ public static partial class World
         if (Environment.TickCount64 < nextEstimate) return remaining;
         nextEstimate = Environment.TickCount64 + 5000;
         remaining = -1;
+        if(state.Leveling)
+        {
+            var option=available.FirstOrDefault(x=>x.Job==state.Job && x.Leve.Id==state.Current);
+            long left=ToTarget(state.Job,state.Target);
+            if(option==null || left<0 || option.Xp<=0)return -1;
+            return remaining=(int)Math.Clamp(Math.Ceiling((double)left/option.Xp)*option.Seconds,1,int.MaxValue);
+        }
         int count = state.Queue.Count - state.Index;
         if (plan.Limit > 0) count = Math.Min(count, plan.Limit - state.Done);
         if (count <= 0) return -1;
@@ -78,33 +102,65 @@ public static partial class World
         return true;
     }
 
-    private static string DisplaySnapshot() => JsonSerializer.Serialize(new
+    // Project numbers and display choices only. A shared profile never carries
+    // orders, queue history, permissions, money limits, or character identifiers.
+    private static string DisplaySnapshot()
     {
-        settings.WindowOpacity, settings.Design.IconRail
-    });
+        var fields=new Dictionary<string,object>{{"WindowOpacity",settings.WindowOpacity},{"IconRail",settings.Design.IconRail}};
+        if(IsLive && path!="" && Editing)
+        {
+            fields["RouteMode"]=plan.Mode;fields["JobOrder"]=plan.OrderMode;
+            for(int i=0;i<11;i++){fields["Target"+i]=plan.Targets[i];fields["Priority"+i]=plan.Priority[i];}
+            for(int i=0;i<5;i++)fields["Weight"+i]=plan.Weights[i];
+        }
+        return JsonSerializer.Serialize(fields);
+    }
 
-    private static bool RestoreDisplay(string json, bool apply)
+    private static bool RestoreDisplay(string json,bool apply)
     {
-        if (!loaded || !PreferencePart.Safe(json)) return false;
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-        if (root.EnumerateObject().Count() != 2 ||
-            !root.TryGetProperty("WindowOpacity", out var alpha) || alpha.ValueKind != JsonValueKind.Number ||
-            !alpha.TryGetSingle(out float opacity) || !float.IsFinite(opacity) || opacity is < 0.1f or > 1 ||
-            !root.TryGetProperty("IconRail", out var rail) ||
-            rail.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
-        if (!apply) return true;
-        var old = (settings.WindowOpacity, settings.Design.IconRail);
+        if(!loaded || !PreferencePart.Safe(json))return false;
+        using var doc=JsonDocument.Parse(json);
+        var root=doc.RootElement;
+        int count=root.EnumerateObject().Count();
+        if(count is not (2 or 31) ||
+            !root.TryGetProperty("WindowOpacity",out var alpha) || alpha.ValueKind!=JsonValueKind.Number ||
+            !alpha.TryGetSingle(out float opacity) || !float.IsFinite(opacity) || opacity is <0.1f or >1 ||
+            !root.TryGetProperty("IconRail",out var rail) || rail.ValueKind is not (JsonValueKind.True or JsonValueKind.False))return false;
+        bool Read(string field,int max,out int value)
+        {
+            value=0;
+            return root.TryGetProperty(field,out var v) && v.ValueKind==JsonValueKind.Number &&
+                v.TryGetInt32(out value) && value>=0 && value<=max;
+        }
+        var next=plan.Copy();
+        if(count==31)
+        {
+            if(!IsLive || !Editing || path=="" || state.Armed || !Read("RouteMode",7,out next.Mode) ||
+               !Read("JobOrder",6,out next.OrderMode))return false;
+            for(int i=0;i<11;i++)
+                if(!Read("Target"+i,255,out next.Targets[i]) || !Read("Priority"+i,18,out next.Priority[i]) || next.Priority[i]<8)
+                    return false;
+            if(next.Priority.Distinct().Count()!=11)return false;
+            for(int i=0;i<5;i++)if(!Read("Weight"+i,100,out next.Weights[i]))return false;
+        }
+        if(!apply)return true;
+        var old=(settings.WindowOpacity,settings.Design.IconRail);
+        var before=plan;
         try
         {
-            settings.WindowOpacity = opacity;
-            settings.Design.IconRail = rail.GetBoolean();
-            host.plugin.SavePluginConfig(settings);
-            return true;
+            if(count==31)
+            {
+                state.Selected=next;
+                if(!Persist()){state.Selected=before;return false;}
+                nextRanking=liveUntil=0;
+            }
+            settings.WindowOpacity=opacity;settings.Design.IconRail=rail.GetBoolean();
+            host.plugin.SavePluginConfig(settings);return true;
         }
         catch
         {
-            (settings.WindowOpacity, settings.Design.IconRail) = old;
+            (settings.WindowOpacity,settings.Design.IconRail)=old;
+            if(count==31){state.Selected=before;Persist();}
             return false;
         }
     }
