@@ -9,11 +9,10 @@ namespace SentinelLeves;
 
 public static partial class World
 {
-    private static long pollAt, productionAt, calendarAt, lastProbe, receiptAt;
+    private static long pollAt, productionAt, calendarAt;
     private static BatchReply? review;
     private static bool recalc, retryOrder, previewRequested;
     private static string requestedStart="";
-    private static int probeIndex;
     private static readonly Dictionary<uint,int> reservedFinal=new();
 
     private static void ResetProduction()
@@ -21,9 +20,9 @@ public static partial class World
         ClearUpgrade();
         reservationsRead=inventoryRead=0;reservesValid=true;
         knownJobs.Clear();balances.Clear();observedStock.Clear();reservedFinal.Clear();
-        lastGear=changes=probeIndex=0;
+        lastGear=changes=0;
         available=Array.Empty<Estimate>();review=null;
-        selectionAt=nextChange=nextRanking=refreshed=recoveringAt=productionAt=pollAt=lastProbe=receiptAt=calendarAt=0;
+        selectionAt=nextChange=nextRanking=refreshed=recoveringAt=productionAt=pollAt=calendarAt=0;
         requestedStart=blocker="";
         recalc=retryOrder=previewRequested=false;
         query=rewards=preset=goalQuery="";
@@ -391,7 +390,7 @@ public static partial class World
         if(!prepared && !arrival && !opening)
         {
             int job=Expedition.JobOf(e);
-            if(job is >=8 and <=15 && plan.UpgradeGear && plan.UpgradeSets[job]>0 && !state.PrepareOnly && !client.DialogueOpen)
+            if(job is >=8 and <=15 && plan.UpgradeGear && plan.UpgradeSets[job]>0 && !state.PrepareOnly && (upgrade!=null || !client.DialogueOpen))
             {
                 if(!ChangeJob(e,now) || !lease.TryAcquire() || !UpgradeEquipment(job))return true;
             }

@@ -32,7 +32,6 @@ public static partial class World
 {
     private static long nextRoute;
 
-    private static string stockInfo = "";
 
     private static string query = "";
 
@@ -1272,7 +1271,6 @@ public static partial class World
         assistingCombat = false;
         travelAt = (nextRoute = 0L);
         travelTarget = 0u;
-        stockInfo = "";
         Fieldcraft.Reset();
         Delivery.Reset();
     }
