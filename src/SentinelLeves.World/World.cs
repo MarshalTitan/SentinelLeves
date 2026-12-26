@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game;
+using Dalamud.Interface.Utility;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
@@ -569,11 +570,9 @@ public static partial class World
                 Label($"{atlas.Rows.Count:N0} named levequests · {atlas.Rows.Values.Count((Entry x) => x.Prepared)} routes implemented, awaiting testing · {atlas.Errors} unreadable records.");
                 Label($"{atlas.Rows.Values.Count((Entry x) => x.Route != null)} combat routes · {atlas.Rows.Values.Count((Entry x) => x.Gather)} gathering routes · {atlas.Rows.Values.Count((Entry x) => x.Delivery)} delivery routes");
                 Label("Implemented routes run pickup through reward verification. No newly added route has been verified live. Partial routes assist with travel and supported steps. Complete any remaining objectives in game.");
-                Label("Flight uses the existing flight setting. Cross-zone travel needs an attuned destination and a fare within your limit. Certain city transfers need Lifestream. Movement uses MappingTheRealm (MTR) 2.0+ from Puni.sh.");
-                Label($"MappingTheRealm {NavigationService.Version} · {NavigationService.Status}");
-                if (ImGui.Button("Copy Puni.sh repository")) ImGui.SetClipboardText(MtrNavigation.Repository);
-                Row();
-                if (ImGui.Button("Copy MTR source")) ImGui.SetClipboardText(MtrNavigation.Source);
+                Label("Flight uses the existing flight setting. Cross-zone travel needs an attuned destination and a fare within your limit. Certain city transfers need Lifestream.");
+                MtrDependency.Draw(host.plugin, ObsidianStyle.Active ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale,
+                    "Provides navigation for local batches and worldwide routes.", required: true, nav: NavigationService);
                 Label("An eligible leve can still be absent from the offer rotation. If a category or large-scale menu is unavailable, select the exact leve manually or skip it in Queue.");
                 Label("Stock from retainers or saddlebags is informational. Move it to your backpack before delivery. Achievement stops require the character’s achievement data to have loaded.");
                 break;

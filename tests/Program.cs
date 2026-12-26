@@ -80,3 +80,24 @@ if (!ValidPath(goal) || !ValidPath(goal with { Y=9 }) ||
     ValidPath(goal with { X=float.NaN }, goal) || ValidPath(goal with { Z=float.PositiveInfinity }))
     throw new InvalidDataException("Leve path safety regression");
 Console.WriteLine("MTR route endpoint, elevation, partial and invalid waypoint tests passed.");
+
+var ui = Assembly.LoadFrom(Path.Combine(stage,"SentinelCore.UI.dll"));
+var dependency = ui.GetType("SentinelCore.Navigation.MtrDependency", true)!;
+var evaluate = dependency.GetMethod("Evaluate")!;
+foreach (var (known, installed, loaded, major, label, hint) in new[]
+{
+    (true, false, false, 0, "Copy Puni.sh repository", "Install"),
+    (true, true, false, 2, "Open Settings", "Enable"),
+    (true, true, true, 1, "Open Settings", "Update"),
+    (true, true, true, 2, "Open Settings", ""),
+    (false, false, false, 0, (string?)null, ""),
+})
+{
+    var state = evaluate.Invoke(null, [known, installed, loaded, installed ? new Version(major, 0) : null])!;
+    var guidance = (string)dependency.GetProperty("Guidance")!.GetValue(state)!;
+    if ((string?)dependency.GetProperty("ActionLabel")!.GetValue(state) != label ||
+        (bool)dependency.GetProperty("ShowRepository")!.GetValue(state)! != (known && !installed) ||
+        (hint.Length > 0 ? !guidance.Contains(hint) : guidance.Length > 0))
+        throw new InvalidDataException($"Incorrect MTR dependency action for {known}/{installed}/{loaded}/{major}.");
+}
+Console.WriteLine("MTR missing, disabled, outdated, loaded and unavailable UI checks passed.");

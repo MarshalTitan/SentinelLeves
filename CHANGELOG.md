@@ -1,4 +1,9 @@
-# Sentinel Leves 0.2.2.0
+# Sentinel Leves 0.2.2.1
+
+- **Coverage** now offers the Puni.sh repository only if MappingTheRealm is missing. Check navigation readiness, open settings and see when to enable or update the installed plugin through Dalamud.
+- Local batches, worldwide routes, saved settings and Hub controls are unchanged.
+
+## Sentinel Leves 0.2.2.0
 
 - Enable MappingTheRealm 2.0+ from Puni.sh for local batches and worldwide movement. Copy the repository and check status on Coverage.
 - Cancel old calculations when changing zones. Check every waypoint and final elevation before following a route. Use Hub to pause, resume or stop owned movement.

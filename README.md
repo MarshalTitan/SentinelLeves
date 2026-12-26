@@ -1,10 +1,10 @@
 # Sentinel Leves
 
-Sentinel Leves 0.2.2.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+Sentinel Leves 0.2.2.1 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
 
 ## Navigation for local and worldwide runs
 
-Add `https://love.puni.sh/ment.json` to the Dalamud custom repositories and enable **[MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) (MTR) 2.0+** from Puni.sh. Leves uses native IPC. Open **Coverage** to check readiness or copy the repository. Let the territory mesh finish building. A projected landing or objective still needs a usable path at the right height. Review the journal and resume after a failed route. Stop or pause through Hub or use the local controls.
+Add `https://love.puni.sh/ment.json` to the Dalamud custom repositories and enable **[MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) (MTR) 2.0+** from Puni.sh. Leves uses native IPC. Open **Coverage** to check readiness and open settings. Only missing installs show the repository. Disabled and outdated copies show how to enable or update MappingTheRealm in Dalamud. Let the territory mesh finish building. A projected landing or objective still needs a usable path at the right height. Review the journal and resume after a failed route. Stop or pause through Hub or use the local controls.
 
 Worldwide travel checks attunement, current gil and your saved maximum fare before casting a teleport. Lifestream still handles the specific city transfers. Leves retains objective-specific NPC, enemy and object checks before interaction. It never uses an unconstrained cross-zone route to bypass those checks. Supervise first runs, particularly landings, city travel and objective handoffs.
 
