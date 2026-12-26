@@ -103,8 +103,10 @@ def publish():
     manifest, = json.loads(Path('repo.json').read_bytes())
     require(manifest['InternalName']==NAME and tuple(map(int,manifest['AssemblyVersion'].split('.'))) <
             tuple(map(int,VERSION.split('.'))), 'Existing or older releases are immutable')
+    notes=Path('.bin/current.md')
+    notes.write_text(Path('CHANGELOG.md').read_text(encoding='utf-8').split('\n## Sentinel Leves ',1)[0].strip()+'\n',encoding='utf-8')
     subprocess.run(['gh','release','create',TAG,str(OUTPUT),'--repo',REPO,'--target',SHA,
-                    '--title',info['Name']+' '+VERSION,'--notes-file','CHANGELOG.md'],check=True)
+                    '--title',info['Name']+' '+VERSION,'--notes-file',str(notes)],check=True)
     for attempt in range(6):
         try:
             with urllib.request.urlopen(URL,timeout=60) as response:

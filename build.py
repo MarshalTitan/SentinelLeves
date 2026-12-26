@@ -4,11 +4,23 @@ import json
 from pathlib import Path
 import subprocess
 import zipfile
+import time
+import urllib.error
 import urllib.request
 
 def download(url, path, digest=None):
     if not path.exists():
-        urllib.request.urlretrieve(url, path)
+        pending = path.with_suffix(path.suffix + '.part')
+        for attempt in range(5):
+            try:
+                urllib.request.urlretrieve(url, pending)
+                pending.replace(path)
+                break
+            except OSError as error:
+                pending.unlink(missing_ok=True)
+                if attempt == 4 or (isinstance(error, urllib.error.HTTPError) and error.code not in {408,429,500,502,503,504}):
+                    raise
+                time.sleep(2 ** (attempt + 1))
     actual = hashlib.sha256(path.read_bytes()).hexdigest()
     if digest and actual != digest:
         raise ValueError(f"{path.name} checksum failed")
