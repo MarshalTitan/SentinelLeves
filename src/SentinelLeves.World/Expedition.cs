@@ -64,7 +64,7 @@ internal sealed partial class State
 {
     public HashSet<ushort> Stars = new();
     public Dictionary<ushort,Sample> Observed=new();
-    public bool NeedsReview, FutureReady;
+    public bool NeedsReview, FutureReady, WholeQueue;
     public int Deferred, PickedLevel, PreparedWindow;
     public long NetAtEnd, EndTime;
     public bool Tracker, Locked, Leveling, PrepareOnly, Full, Armed, ResumeAfterReload;
@@ -81,7 +81,7 @@ internal sealed partial class State
     public void ResetSession()
     {
         PickedLevel=Deferred=0;NeedsReview=FutureReady=false;NetAtEnd=EndTime=0;
-        Leveling=PrepareOnly=Full=false;
+        Leveling=PrepareOnly=Full=WholeQueue=false;
         Job=Target=OrderDone=OrderTotal=OrderSpend=Failed=Runs=0;
         SpentGil=0;
         GilAtStart=BaseXp=-1;

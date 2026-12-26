@@ -60,7 +60,7 @@ public static partial class World
     private static int Remaining()
     {
         if (!state.Active || state.Index < 0 || state.Index >= state.Queue.Count ||
-            plan.Loop || !IsLive) return -1;
+            (plan.Loop && !state.Leveling) || !IsLive) return -1;
         if (Environment.TickCount64 < nextEstimate) return remaining;
         nextEstimate = Environment.TickCount64 + 5000;
         remaining = -1;

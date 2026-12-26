@@ -142,7 +142,7 @@ public static partial class World
         if(ImGui.Button("Start Full Automation"))requestedStart="Full";
         Fit("Start Available Leves");
         if(ImGui.Button("Start Available Leves"))requestedStart="Ready";
-        if(ImGui.Button("Prepare Entire Queue")){plan.BatchSize=250;plan.PrepareAll=true;requestedStart="Prepare";}
+        if(ImGui.Button("Prepare Entire Queue"))requestedStart="PrepareAll";
         Fit("Optimize Queue");
         if(ImGui.Button("Optimize Queue"))
         {

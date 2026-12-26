@@ -112,7 +112,7 @@ public static partial class World
         long xp=JobXp(job);
         return xp<0 || target<=0 || target>=thresholds.Length ? -1 : Math.Max(0,thresholds[target]-xp);
     }
-    private static int Desired(int job)=>Math.Min(MaxLevel,Math.Max(plan.Targets[job-8],state.Leveling && state.Active?state.Support.GetValueOrDefault(job):0));
+    private static int Desired(int job)=>Math.Min(MaxLevel,Math.Max(plan.Targets[job-8],state.Leveling && state.EndTime==0?state.Support.GetValueOrDefault(job):0));
     private static int EligibleStock(Ingredient i)
     {
         if(!balances.TryGetValue(i.Id,out var x))balances[i.Id]=x=Count(i.Id);
@@ -165,7 +165,7 @@ public static partial class World
                     materials+=Math.Max(0,part.Amount*actions-bag.Hq-bag.Nq);
                 }
             }
-            if(prices.TryGetValue(i.Id,out var quote) && quote.Estimate>0)
+            if(prices.TryGetValue(i.Id,out var quote) && quote.Estimate>0 && Environment.TickCount64-quote.CheckedAt<=60000)
                 priced+= (int)Math.Min(10000000L,need*(long)quote.Estimate);
         }
         int zones=(e.Issuer!.Point.Territory==client.Territory?0:1)+(e.Issuer.Point.Territory==e.Destination!.Point.Territory?0:1);

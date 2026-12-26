@@ -1,4 +1,12 @@
-# Sentinel Leves 0.2.2.1
+# Sentinel Leves 0.3.0.0
+
+- Set targets for eight crafters and three gatherers. Compare eligible routes and recalculate after verified rewards or levels gained in Workshop.
+- Queue repeated deliveries, review HQ and NQ stock and prepare supported products with Workshop 0.3.0.1. Enable batch access in Workshop first.
+- Track allowances, hand-ins, receipts and spending across interruptions. Optional upgrades use designated crafting sets and suitable owned equipment.
+- Use the same controls in Hub or Leves. Link achievement progress with Goals and review interruptions in Rewind.
+- 1,488 of 1,757 named entries have implementations awaiting live testing. The other 269 need supervision, including every large-scale entry. Check Coverage before spending allowances.
+
+## Sentinel Leves 0.2.2.1
 
 - **Coverage** now offers the Puni.sh repository only if MappingTheRealm is missing. Check navigation readiness, open settings and see when to enable or update the installed plugin through Dalamud.
 - Local batches, worldwide routes, saved settings and Hub controls are unchanged.

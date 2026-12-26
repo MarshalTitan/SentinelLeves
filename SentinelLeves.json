@@ -1,8 +1,8 @@
 {
   "Author": "MTitan",
   "Name": "Sentinel Leves",
-  "Punchline": "Compare worldwide levequests, plan allowances and run supported objectives.",
-  "Description": "Use /sentinelleves to compare costs, times and rewards. Queue fieldwork, deliveries or local Northern Thanalan batches. Partial objectives still need supervision. Movement requires MappingTheRealm 2.0+ from Puni.sh. Review spending limits before starting.",
+  "Punchline": "Plan worldwide leves, prepare Workshop batches and level crafting or gathering jobs.",
+  "Description": "Open /sentinelleves or Sentinel Hub. Review the queue, allowances, materials and acquisition permissions before Start Full Automation. Job Leveling manages selected targets. Supported routes need supervised testing. Partial routes need player help. Movement requires MappingTheRealm 2.0+ from Puni.sh.",
   "InternalName": "SentinelLeves",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",

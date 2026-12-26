@@ -40,7 +40,7 @@ public static partial class World
         int remaining=client.Allowances-state.Reserve;
         if(state.FutureReady)remaining=100-state.Reserve;
         int budget=plan.Spend>0 ? plan.Spend-(state.Active?state.Spent:0) : int.MaxValue;
-        int limit=state.Leveling && state.Active ? 1 : Math.Min(plan.BatchSize,windowCap);
+        int limit=state.Leveling && state.Active ? 1 : Math.Min(state.WholeQueue && state.PrepareOnly ? 250:plan.BatchSize,windowCap);
         var taken=new HashSet<ushort>();
         foreach(ushort id in state.Active?state.Queue.Skip(state.Index):plan.Items)
         {
@@ -269,7 +269,7 @@ public static partial class World
             return false;
         }
         if(preview==null || preview.State=="Unknown")
-        {GiveWay(); Wait("Enable Workshop 0.3.0.0 or later and allow Leves orders under Plugins.");return false;}
+        {GiveWay(); Wait("Enable Workshop 0.3.0.1 or later and allow Leves orders under Plugins.");return false;}
         if(preview.Blocked)
         {
             if(!Defer(e,preview.Message) && !FindAlternative(e,preview,preview.Message))Pause("Workshop · "+preview.Message);

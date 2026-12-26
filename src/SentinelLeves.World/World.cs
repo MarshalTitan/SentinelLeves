@@ -1260,8 +1260,11 @@ public static partial class World
         }
     }
 
+    private static long absentSince;
+    private static bool closingUnavailable;
     private static void ResetStep()
     {
+        absentSince=0;closingUnavailable=false;
         ResetInteraction();
         ledger.ResetTimers();
         nextEstimate = 0;
@@ -1432,7 +1435,7 @@ public static partial class World
             return true;
         }
         bool leveling=verb=="Level" || verb=="Start" && plan.AutoLevel;
-        if (verb is not ("Start" or "Level" or "Manual" or "Full" or "Prepare" or "Ready") ||
+        if (verb is not ("Start" or "Level" or "Manual" or "Full" or "Prepare" or "PrepareAll" or "Ready") ||
             state.Active || native.Running || atlas==null || !client.Available || client.Dead || path=="" ||
             state.BatchId.Length>0 || (!leveling && (plan.Items.Count==0 || plan.Items.Any(id=>!atlas.Rows.ContainsKey(id)))) ||
             !lease.TryAcquire()) return false;
@@ -1451,8 +1454,9 @@ public static partial class World
             state.StopAt=new DateTimeOffset(stop).ToUnixTimeSeconds();
         }
         foreach(var j in plan.Priority)state.StartXp[j]=JobXp(j);
-        state.Full=verb is "Full" or "Prepare" || leveling;
-        state.PrepareOnly=verb=="Prepare";
+        state.Full=verb is "Full" or "Prepare" or "PrepareAll" || leveling;
+        state.PrepareOnly=verb is "Prepare" or "PrepareAll";
+        state.WholeQueue=verb=="PrepareAll";
         state.Active=false;
         if(leveling)
         {
@@ -1969,6 +1973,16 @@ public static partial class World
                 opening = true;
             }
             if (!CanInteract(e, 1, now)) return;
+            if(closingUnavailable)
+            {
+                var close=client.ClosePickup(route);
+                if(close==Step.Blocked){Pause(client.Detail);return;}
+                if(close!=Step.Done){Wait(client.Detail);return;}
+                opening=closingUnavailable=false;
+                if(!Defer(e,"current offer rotation") && !FindAlternative(e,null,"Unavailable in this rotation"))
+                    Pause("No further eligible offers. Check the current rotation or skip this entry.");
+                return;
+            }
             var accepted = client.Accept(route);
             if (accepted == Step.Done)
             {
@@ -1978,7 +1992,19 @@ public static partial class World
                 else Wait("Waiting for the selected journal entry.");
             }
             else if (accepted == Step.Blocked) Pause(client.Detail);
-            else Wait(client.Detail + " If unavailable, check the category and current rotation.");
+            else
+            {
+                bool absent=client.Detail=="The selected levequest category is empty." ||
+                    client.Detail=="The levemete is not currently offering "+route.Name+".";
+                if((state.Leveling || plan.Defer) && absent && client.Offered(route) is {} offered &&
+                    !offered.Any(title=>GameClient.Same(title,route.Name)))
+                {
+                    if(absentSince==0)absentSince=now;
+                    if(now-absentSince>=2000)closingUnavailable=true;
+                }
+                else absentSince=0;
+                Wait(client.Detail + " If unavailable, check the category and current rotation.");
+            }
             return;
         }
         if (MatchingReceipt(e) || client.VisibleReward([route]) == e.Id)

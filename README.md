@@ -1,6 +1,26 @@
 # Sentinel Leves
 
-Sentinel Leves 0.2.2.1 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+Sentinel Leves 0.3.0.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+
+## Start a delivery queue
+
+1. Install or update through [the MarshalTitan Dalamud feed](https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json). For production use Workshop 0.3.0.1 or later. In **Workshop → Plugins** enable **Allow Leves batches after local orders finish**. Configure sources, inn travel, gearsets, material reserves and HQ rules in Workshop. First use a small supervised batch.
+2. Open **Sentinel Hub → Leves** or `/sentinelleves`. Choose **Browser**, select a delivery and set **Repetitions** to 50 for a 50-entry run. Review **Queue**, **Limits & presets** and **Allowances**. Each entry is one acceptance. **Include every extra hand-in** changes product demand per entry. The live journal can cover the first acceptance only.
+3. In **Materials → Acquisition, HQ, jobs and spending**, configure saved gearset changes, storage, gathering and permitted purchases. Enable travel if needed. Leves paid teleports remain controlled by their toggle and fare limit. A positive session gil ceiling also applies to travel and linked orders combined. Zero blocks paid Workshop actions. Choose **Group consecutive delivery products** to prepare more than one entry together. The default batch limit is ten. Increase it to 50 to request all 50 together if your stock, bag space and allowance budget permit.
+4. **Recalculate Requirements** previews the current plan. **Start Available Leves** uses carried stock. **Prepare Entire Queue** attempts one permitted delivery batch without accepting a new leve. If space, the journal, limits or the next objective restrict that batch, check the remaining rows. **Start Full Automation** works through successive supported batches. It still requires every separate acquisition permission.
+5. The floating **Tracker** and Hub show progress. Pause between actions. **Stop** ends the queue. To reconcile an interrupted submission, check Workshop and use **Cancel this production order**. An unavailable receipt never authorizes a second order. After a reload, verify the journal and bags before resuming. Automatic recovery is off by default and does not override a deliberate pause, uncertain hand-in or pending reward.
+
+Example from the delivery tests. Twenty acceptances of a three-item, three-hand-in delivery need 180 items. With 72 eligible carried, eight entries are ready and 108 items remain. The queue needs 20 allowances before journal credit, even with 60 hand-ins.
+
+## Job Leveling
+
+**Select All Crafting Jobs** selects CRP through CUL. **Level All to Maximum** applies the cap from the current game data to the selection. With no jobs selected it sets all 11. Select gathering jobs or enter individual targets as needed. Zero skips a job. Review the projected route, set acquisition permissions, save a profile and use **Start Leveling Queue**. This mode switches saved gearsets and requests production for eligible work. Manage the manual queue separately. Use **Use leveling targets for Hub and scheduled starts** to choose the default start behavior.
+
+- Estimates combine recipe yields, available ingredients, known prices, travel, level gaps, repeat counts and observed timing. Bonuses, unidentified offers and unquoted costs can change the outcome. A successful craft that reaches a target can avoid another pickup. Leveling chooses one regular entry at a time. A supporting-job detour requires explicit permission and a verified Workshop requirement.
+- **Automatic Gear Upgrades** is optional. Enter the one-based gearset number for each eligible crafting job. The active equipped items must match the designated set. Unmodified Armoury Chest suggestions must improve crafting stats without a stat loss. A set is saved only after verifying the actual change. Protected and complex equipment is skipped. No gear is bought, sold or discarded.
+- Character presets support duplication, renaming and clipboard export. Import for review clears permissions. Hub preference snapshots carry target levels, weights and priorities when idle. Existing display-only backups remain accepted. No production orders, financial authorizations or character IDs are shared.
+- The allowances page supports a reserve, timed sessions, a local stop hour, daily limits and Monday-based weekly limits in UTC. Recurring starts require explicit arming. At reserve, stop, pause or wait. Advance preparation applies to fixed deliveries only. Existing Scheduler reminders require opt-in before they can start a queue.
+- **Goals** matches current game achievement keys, including unique, count and gil goals. Missing progress stays unknown. The 37 legacy criteria are excluded. **Report Issue** opens Rewind for review. Only the player decides whether to copy a report.
 
 ## Navigation for local and worldwide runs
 
@@ -16,7 +36,7 @@ Open **Run → Efficiency** in the worldwide browser. Use **Compare A** and **Co
 - Check delivery prices from Inventory and Exchange or enter a unit cost. Estimated net gil uses the first base reward and materials. Travel, quality bonuses, repeat rewards and reservations can change the result.
 - History keeps up to 1,000 local receipt, retry, interruption, skip and reported failure events per character alongside the queue. Missing receipts never count as a clear. Previously saved queues keep their schema.
 - **Limits & presets → Assist marked enemies on supported partial routes** starts disabled. It adds nearby combat assistance to eligible company defense and breakthrough objectives and eligible elimination, pursuit, wave and drop steps. The active director, leve ID, territory, enemy identity and job controls must match. Manual combat still takes priority. Remain present for special mechanics. Large-scale entries still cost ten allowances and stay partial.
-- Hub can read a proposed first entry, estimated queue time when known and display preferences. Material lookup only opens the browser. Starting still requires the configured queue. **Report Issue** opens local Rewind review when available.
+- Hub uses the same embedded pages as Leves and can propose configured routes in its planner. Material and achievement lookups open a preview.
 
 ## Editable source and reproducible build
 
@@ -36,31 +56,35 @@ The original v0.2.0.0 tag is preserved. Its packaging commit did not contain the
 
 ## Worldwide coverage
 
-[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.2.1.0)
+[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.3.0.0)
 
 | Leve type | Named entries | Implemented, awaiting live testing | Partial |
 | --- | ---: | ---: | ---: |
-| Battlecraft | 191 | 110 | 81 |
-| Grand Company | 66 | 16 | 50 |
+| Battlecraft | 191 | 121 | 70 |
+| Grand Company | 66 | 32 | 34 |
 | Tradecraft | 1,120 | 1,000 | 120 |
 | Fieldcraft including Fisher | 380 | 335 | 45 |
-| Total | 1,757 | 1,461 | 296 |
+| Total | 1,757 | 1,488 | 269 |
 
 No newly added route has a verified in-game completion. These counts reflect the installed sheets used for development. Availability changes with the job, rank, unlocks, level, allowances, journal capacity and current NPC rotation. The game determines actual rewards and currently offered leves. Entries with variable XP or gil do not match positive reward minimums.
 
-- Implemented battle routes use the existing combat workflow for confirmed titles, objectives and rewards. Extra handlers cover drops, objects, parchment and bait. Grand Company automation covers interception. Escort, defense, weakening and other unsupported field objectives require manual help.
-- Miner and botanist routes use leve-specific gathering points and item slots. Fisher and tradecraft use the delivery workflow. For Fisher, supply the fish before starting. Orders can select HQ items and repeat hand-ins when enabled. Handle any unidentified prompt or incompatible item request manually.
-- All 180 large-scale entries are partial. The menu may require manual selection. Check the exact title and 10-allowance cost. Partial entries can spend allowances if pickup succeeds. Remain available to finish their outstanding steps.
+- Implemented battle routes use the existing combat workflow for confirmed titles, objectives and rewards. Extra handlers cover drops, objects, parchment and bait. Grand Company automation covers interception and mapped defense entries. Escort, weakening and unsupported field mechanics require manual help.
+- Miner and botanist routes use leve-specific gathering points and item slots. Fisher and tradecraft use the delivery workflow. Workshop can attempt supported fish sources. Supply other fish manually. Orders can select HQ items and repeat hand-ins when enabled. Handle any unidentified prompt or incompatible item request manually.
+- All 180 large-scale entries are partial. Explicit opt-in enables guarded steps on 176. The four without a safe handler block automatic pickup. The menu may require manual selection. Check the exact title and 10-allowance cost. Partial entries can spend allowances if pickup succeeds. Remain available to finish their outstanding steps.
 - All new routes require supervised testing. Local checks exercised the data joins, item counts, node mapping, queue limits and persistence, and 252 simulated field runs with and without receipt confirmation.
 
 ## Using the worldwide queue
 
 1. Search **Browser** by assignment, item, objective or issuer. Use **Filters** for the expansion, zone, job, cost, rewards and eligibility. Select **Add to queue** for each chosen entry. **Start this leve** replaces the selection with a single run.
-2. In **Queue**, reorder entries or repeat individual rows. In **Limits & presets** set the allowance reserve, spending limit, level, achievement or completed journal entry target. Zero disables a limit. Review any preset before starting. Saved character queues return paused after a reload.
+2. In **Queue**, reorder entries or repeat individual rows. In **Limits & presets** set the allowance reserve, spending limit, level, achievement or completed journal entry target. Zero disables a limit. Review any preset before starting. Saved character queues return paused after a reload unless safe recovery was explicitly enabled.
 3. Enable paid teleports and set a maximum fare if desired. Movement needs MappingTheRealm 2.0+. The flight, combat and optional BossMod settings are shared with local batches. Certain district transfers also need Lifestream. Travel manually when there is no suitable route.
 4. **Start queue** checks eligibility and routes to the issuer. For a missing offer, check the NPC category or choose **Skip current leve** after closing dialogue. A skipped entry earns no credit. A defeat waits for revival. Select **Pause** or **Stop** to take control. `/sentinelleves stop` also stops the run.
-5. Delivery stock checks use carried items. **Check storage** reads the optional Sentinel Inventory observations. Retrieve stored items manually. **Open Workshop** prepares a draft. To automate eligible missing crafts, enable order creation in Leves and allow Leves orders in Workshop's Plugins page. Workshop must have an empty queue. A submitted order is managed separately in Workshop and can consume materials. Leves rechecks actual inventory before travel.
+5. **Check storage** reads the optional Sentinel Inventory observations. Workshop can move suitable whole stacks through open storage and optionally open saddlebags. Select retainers yourself. Oversized stacks, gear and crystals need manual handling. Check [Workshop setup and limits](https://github.com/MarshalTitan/SentinelWorkshop#leve-deliveries).
 6. Hub can read the queue and use Start, Pause, Resume and Stop. Hub is optional. The existing local batch controls remain available without it.
+
+## Reference review
+
+[CORE](https://gitlab.com/xivganon/CORE/-/blob/master/aa.lua) separates settings and runtime state. [LEDE](https://gitlab.com/xivganon/LEDE/-/blob/master/LEDE.lua) filters by job, item and name, searches bag slots, and prefers a stocked route. Its [builder](https://gitlab.com/xivganon/LEDE/-/blob/master/LeveListBuilder.js) and [database](https://gitlab.com/xivganon/LEDE/-/blob/master/DB.lua) use a triple-delivery flag. Sentinel resolves every item slot, repeat count, destination and allowance price from current game data. The historical issuer totals differed from the current sheets. Neither Lua code nor database rows are bundled. The upstream projects publish their own [CORE license](https://gitlab.com/xivganon/CORE/-/blob/master/LICENSE) and [LEDE license](https://gitlab.com/xivganon/LEDE/-/blob/master/LICENSE).
 
 ## Earlier versions
 
