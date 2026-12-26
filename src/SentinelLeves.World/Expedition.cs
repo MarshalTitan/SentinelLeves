@@ -17,6 +17,12 @@ internal sealed partial class Plan
     public int[] Targets = new int[11], Priority = Enumerable.Range(8,11).ToArray();
     public int[] Weights = [40,20,20,10,10];
 
+    public void SetTargets(int target)
+    {
+        bool some=Targets.Any(x=>x>0);
+        for(int i=0;i<11;i++)if(!some || Targets[i]>0)Targets[i]=Math.Clamp(target,0,255);
+    }
+
     private void CopyExtra(Plan copy)
     {
         copy.UpgradeSets=(int[])UpgradeSets.Clone();

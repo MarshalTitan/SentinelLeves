@@ -112,7 +112,7 @@ public static partial class World
         long xp=JobXp(job);
         return xp<0 || target<=0 || target>=thresholds.Length ? -1 : Math.Max(0,thresholds[target]-xp);
     }
-    private static int Desired(int job)=>Math.Min(MaxLevel,Math.Max(plan.Targets[job-8],state.Support.GetValueOrDefault(job)));
+    private static int Desired(int job)=>Math.Min(MaxLevel,Math.Max(plan.Targets[job-8],state.Leveling && state.Active?state.Support.GetValueOrDefault(job):0));
     private static int EligibleStock(Ingredient i)
     {
         if(!balances.TryGetValue(i.Id,out var x))balances[i.Id]=x=Count(i.Id);
@@ -120,7 +120,7 @@ public static partial class World
     }
     private static unsafe bool CanSelect(Entry e,int job,int level)
     {
-        if(!e.Prepared || e.Cost!=1 || !e.Fits((uint)job,level) || state.Excluded.Contains(e.Id))return false;
+        if(!e.Prepared || e.Cost!=1 || !e.Fits((uint)job,level) || state.Leveling && state.Active && state.Excluded.Contains(e.Id))return false;
         if(JournalHas(e.Id)) return true;
         if(e.Unlocks.Length>0 && !e.Unlocks.Any(u=>QuestManager.IsQuestComplete(u.Id)))return false;
         if(plan.Goal>0 && atlas!.Achievements.ContainsKey((uint)plan.Goal) &&
@@ -205,7 +205,12 @@ public static partial class World
                 var score=EvaluateRoute(e,job,target,level);
                 if(score!=null)candidates.Add(score);
             }
-            if(before==candidates.Count)failures.Add(Expedition.Code(job)+" · check levemete unlock, recipe and materials");
+            if(before==candidates.Count)
+            {
+                var locks=atlas.Rows.Values.Where(x=>Expedition.JobOf(x)==job && x.Level<=level && x.Prepared && !UnlockReady(x))
+                    .OrderByDescending(x=>x.Level).SelectMany(x=>x.Unlocks.Select(u=>u.Name)).Distinct().Take(2).ToArray();
+                failures.Add(Expedition.Code(job)+(locks.Length>0?" · check "+string.Join(" / ",locks):" · check travel, recipe, goal and materials"));
+            }
         }
         blocker=string.Join(" · ",failures);
         // Prefer an accepted route before spending another allowance. A short supporting
@@ -222,6 +227,7 @@ public static partial class World
     {
         if(atlas==null)return false;
         if(recipeLoad is {IsCompleted:false}) { Wait("Checking recipe data.");return false; }
+        if(recipeLoad is {IsFaulted:true}){if(!initial)Pause("Could not load the recipe index.");else message="Could not load the recipe index.";return false;}
         RefreshJobs(true);
         foreach(var pair in state.Support.ToArray())
             if(knownJobs.GetValueOrDefault(pair.Key).Level>=pair.Value) {state.Support.Remove(pair.Key);state.Excluded.Clear();}

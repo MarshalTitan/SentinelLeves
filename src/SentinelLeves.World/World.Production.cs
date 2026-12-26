@@ -353,6 +353,7 @@ public static partial class World
         {
             var reason=state.LimitReason(Now,Balance());
             if(reason!=null){End(reason);return true;}
+            if(state.Leveling && atlas!.UniqueGoals.Contains((uint)plan.Goal) && History(e.Id))recalc=true;
             if(state.Leveling || recalc)
             {
                 RefreshJobs();
@@ -361,6 +362,7 @@ public static partial class World
                 {recalc=false;PickNext(false);return true;}
                 recalc=false;
             }
+            if(!plan.WithinBudget(state.Spent,e.Cost)){End("Allowance limit reached.");return true;}
             if(client.Allowances-e.Cost<state.Reserve)
             {
                 GiveWay();
@@ -378,11 +380,8 @@ public static partial class World
                 return true;
             }
             state.FutureReady=false;
-            if(!plan.WithinBudget(state.Spent,e.Cost) || !GoalReady(plan.Goal) || Complete(plan.Goal))
-            {
-                if(!plan.WithinBudget(state.Spent,e.Cost) || Complete(plan.Goal))End("Allowance or achievement target reached.");
-                return true;
-            }
+            if(!GoalReady(plan.Goal))return true;
+            if(Complete(plan.Goal)){End("Achievement target reached.");return true;}
         }
         if(!accepted && e.Delivery && !Delivery.Supported(e))
         {
@@ -394,6 +393,11 @@ public static partial class World
             RefreshJobs();
             if(knownJobs.GetValueOrDefault(state.Job).Level>=state.Target)
             {End("Target reached. Accepted leve kept in journal.");return true;}
+        }
+        if(!accepted && !opening && plan.Goal>0 && atlas!.UniqueGoals.Contains((uint)plan.Goal) && History(e.Id))
+        {
+            if(!Defer(e,"already completed"))Pause("This unique target has already been completed. Skip it to preserve allowances.");
+            return true;
         }
         if(!accepted && !opening && !UnlockReady(e) && Expedition.JobOf(e)!=0)
         {

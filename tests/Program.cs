@@ -101,3 +101,4 @@ foreach (var (known, installed, loaded, major, label, hint) in new[]
         throw new InvalidDataException($"Incorrect MTR dependency action for {known}/{installed}/{loaded}/{major}.");
 }
 Console.WriteLine("MTR missing, disabled, outdated, loaded and unavailable UI checks passed.");
+LeveSurfaceTests.Run(plugins[1].GetType("SentinelLeves.World", true)!, ui);

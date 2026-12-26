@@ -778,11 +778,10 @@ public static partial class World
             return;
         }
         ImGui.Separator();
-        ImGui.BeginDisabled(state.Active || native.Running || value.Issuer == null || plan.Items.Count >= 250);
+        ImGui.BeginDisabled(!Editing || value.Issuer == null || plan.Items.Count >= 250);
         if (ImGui.Button("Add to queue"))
         {
-            plan.Items.Add(value.Id);
-            Persist();
+            Append(value.Id.ToString());
             message = "Queued " + value.Title + ".";
         }
         Row();
@@ -794,7 +793,7 @@ public static partial class World
             CollectionsMarshal.SetCount(list, num3);
             CollectionsMarshal.AsSpan(list)[0] = value.Id;
             obj.Items = list;
-            plan.Loop = false;
+            state.Armed=plan.AutoLevel=plan.Loop=false;
             if (!Control("Manual"))
             {
                 message = "Check active automation and character status.";
@@ -915,7 +914,7 @@ public static partial class World
         }
         else
         {
-            if (ImGui.Button("Clear queue"))
+            if (Editing && ImGui.Button("Clear queue"))
             {
                 plan.Items.Clear();
                 Persist();
@@ -930,7 +929,7 @@ public static partial class World
             ImGui.PushID(i);
             try
             {
-                if (!state.Active)
+                if (Editing)
                 {
                     if (ImGui.Button("Up") && i > 0)
                     {
@@ -984,7 +983,7 @@ public static partial class World
 
     private static void OptionsView()
     {
-        ImGui.BeginDisabled(state.Active || native.Running);
+        ImGui.BeginDisabled(!Editing);
         try
         {
             ProfileTools();
@@ -1457,14 +1456,14 @@ public static partial class World
         state.Active=false;
         if(leveling)
         {
-            if(!PickNext(true)){ReleaseLease();return false;}
+            if(!PickNext(true)){state.SessionStart=0;ReleaseLease();return false;}
         }
         else
         {
             if(plan.QueueSort!=0)state.Queue=Sorted(state.Queue);
             if(verb=="Ready" || plan.StockOnly)state.Queue=ReadyQueue(state.Queue);
             else if(plan.ReadyFirst)state.Queue=state.Queue.OrderByDescending(id=>StockReady(atlas.Rows[id])).ToList();
-            if(state.Queue.Count==0){message="No eligible stocked entries.";ReleaseLease();return false;}
+            if(state.Queue.Count==0){state.SessionStart=0;message="No eligible stocked entries.";ReleaseLease();return false;}
             state.Active=true;
         }
         ResetStep();

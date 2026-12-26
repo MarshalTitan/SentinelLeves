@@ -291,6 +291,10 @@ internal static class Parity
                     (double)Call("Expedition","Score",plan,xp,time,price,1,needed,held,0,100L,0)!;
                 Assert(Score(500,60,10,0,3)>Score(100,120,20,3,0),"rank "+mode);
             }
+            var combo=New("Plan");
+            Set(combo,"Targets",new[]{30,40,50,60,70,80,90,99,0,0,0});
+            Call(combo,"SetTargets",100);
+            Assert(((int[])Get(combo,"Targets")!).SequenceEqual(new[]{100,100,100,100,100,100,100,100,0,0,0}),"all crafting excludes gatherers");
             var clone=Call(plan,"Copy")!;
             ((int[])Get(clone,"Targets")!)[0]=100;
             Assert(((int[])Get(plan,"Targets")!)[0]==0,"per-profile target isolation");

@@ -26,20 +26,36 @@ public static partial class World
         change|=ImGui.Checkbox("Level supporting jobs when Workshop identifies a requirement",ref plan.Supporting);
         change|=ImGui.Checkbox("Leave accepted leve in journal on reaching target",ref plan.StopAccepted);
         Number("Shared target",ref allTarget,MaxLevel);
-        if(ImGui.Button("Select All Crafting Jobs")){Array.Fill(plan.Targets,Math.Max(1,allTarget),0,8);change=true;}
+        if(ImGui.Button("Select All Crafting Jobs")){Array.Clear(plan.Targets);Array.Fill(plan.Targets,Math.Max(1,allTarget),0,8);change=true;}
+        Fit("Select All Gathering Jobs");
+        if(ImGui.Button("Select All Gathering Jobs")){Array.Fill(plan.Targets,Math.Max(1,allTarget),8,3);change=true;}
         Fit("Set All Target Levels");
-        if(ImGui.Button("Set All Target Levels")){Array.Fill(plan.Targets,allTarget);change=true;}
+        if(ImGui.Button("Set All Target Levels")){plan.SetTargets(allTarget);change=true;}
         Fit("Level All to Maximum");
-        if(ImGui.Button("Level All to Maximum")){Array.Fill(plan.Targets,MaxLevel);change=true;}
+        if(ImGui.Button("Level All to Maximum")){plan.SetTargets(MaxLevel);change=true;}
         if(ImGui.Button("Optimize Leveling Order")){plan.OrderMode=3;change=true;}
         Fit("Clear targets");
         if(ImGui.Button("Clear targets")){Array.Clear(plan.Targets);change=true;}
-        Label($"Target 0 skips a job. Maximum from game data is {MaxLevel}. Leveling switches saved sets and requests Workshop production. Review Materials before starting.");
+        Label($"Bulk targets apply to selected jobs or all 11 if none are selected. Target 0 skips a job. The game cap is {MaxLevel}. Leveling switches saved sets and requests Workshop production. Review Materials before starting.");
         ImGui.EndDisabled();
         if(knownJobs.Count>0 && Environment.TickCount64>=nextRanking)
         {
             nextRanking=Environment.TickCount64+5000;
             available=RankJobs();
+        }
+        var targets=plan.Priority.Where(j=>Desired(j)>0).ToArray();
+        if(targets.Length>0)
+        {
+            int reached=targets.Count(j=>knownJobs.GetValueOrDefault(j).Level>=Desired(j));
+            Label($"{reached} of {targets.Length} targets reached · {client.Allowances} allowances · {state.Reserve} reserved");
+            if(available.FirstOrDefault() is {} first && !change)
+                Label($"Next recommendation · {Expedition.Code(first.Job)} · {first.Leve.Title} · {first.Leve.Site}");
+            if(state.Active && state.Leveling)
+            {
+                if(ImGui.Button("Recalculate at safe handoff"))recalc=true;
+                Fit("Production progress");
+                if(ImGui.Button("Production progress"))tab=6;
+            }
         }
         if(player.ClassJob.RowId is >=8 and <=15)
             Label($"Equipped · Craftsmanship {player.GetAttribute(PlayerAttribute.Craftsmanship)} · Control {player.GetAttribute(PlayerAttribute.Control)} · CP {objects.LocalPlayer?.MaxCp}");
@@ -85,6 +101,7 @@ public static partial class World
         }
         if(shift>0){var a=plan.Priority;(a[shift],a[shift-1])=(a[shift-1],a[shift]);plan.OrderMode=6;change=true;}
         if(blocker.Length>0)Label(blocker);
+        if(!plan.Teleport)Label("Leveling is limited to the current territory. Enable travel below for other regions.");
         Label("Estimates include travel, carried stock and crafting time. Prices and HQ rates may be incomplete.");
         ImGui.BeginDisabled(!Editing);
         Policies();
