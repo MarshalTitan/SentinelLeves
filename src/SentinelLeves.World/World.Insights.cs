@@ -149,13 +149,13 @@ public static partial class World
         var manager = QuestManager.Instance();
         if (manager == null || !client.Available) { Label("Allowance readings unavailable."); return; }
         int held = manager->NumLeveAllowances;
-        int spendable = Math.Max(0, held - plan.Reserve);
+        int spendable = Math.Max(0, held - state.Reserve);
         int spent = state.Active ? state.Spent : 0;
         if (plan.Spend > 0) spendable = Math.Min(spendable, Math.Max(0, plan.Spend - spent));
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         long nextTick = QuestManager.GetNextLeveAllowancesUnixTimestamp();
         var cap = RouteLedger.CapAt(held, nextTick, now);
-        Label($"{held}/100 allowances · {plan.Reserve} reserved · {spendable} spendable");
+        Label($"{held}/100 allowances · {state.Reserve} reserved · {spendable} spendable");
         Label(held == 100 ? "At cap. Further allowances cannot accrue."
             : cap.HasValue ? $"Next three in {TimeSpan.FromSeconds(nextTick - now):g} · cap in {TimeSpan.FromSeconds(cap.Value - now):g} if unused"
             : "Next regeneration and cap time unavailable.");

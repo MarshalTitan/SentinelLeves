@@ -7,18 +7,19 @@ internal static class ExtraBattle
 {
     public static LeveRoute? Route(Leve row, BattleLeve battle, RoutePoint issuer, RoutePoint start)
     {
-        bool flag = row.LeveAssignmentType.RowId != 1 || row.AllowanceCost != 1;
+        bool flag = row.LeveAssignmentType.RowId != 1 || row.AllowanceCost is not (1 or 10);
         if (!flag)
         {
             uint rowId = row.RowId;
             bool flag2 = ((rowId > 65535 || rowId == 0) ? true : false);
             flag = flag2;
         }
-        if (flag || row.DataId.RowId != battle.RowId || issuer.Territory == 0 || issuer.NpcId == 0 || start.Territory != issuer.Territory || row.LevelStart.ValueNullable?.Territory.RowId != start.Territory || row.LevelLevemete.ValueNullable?.Object.RowId != issuer.NpcId || row.Name.IsEmpty)
+        if (flag || row.DataId.RowId != battle.RowId || issuer.Territory == 0 || issuer.NpcId == 0 || start.Territory == 0 || row.LevelStart.ValueNullable?.Territory.RowId != start.Territory || row.LevelLevemete.ValueNullable?.Object.RowId != issuer.NpcId || row.Name.IsEmpty)
         {
             return null;
         }
         uint rowId2 = battle.Rule.RowId;
+        if (!RouteGuards.CrossZoneBattle(rowId2, row.AllowanceCost)) return null;
         BattleLeve.LeveDataStruct[] source = battle.LeveData.Where((BattleLeve.LeveDataStruct x) => x.BaseID.RowId != 0).ToArray();
         BattleLeve.LeveDataStruct[] source2 = source.Where((BattleLeve.LeveDataStruct x) => x.BNpcName.RowId != 0).ToArray();
         uint[] array = source2.Select((BattleLeve.LeveDataStruct x) => x.BNpcName.RowId).Distinct().ToArray();

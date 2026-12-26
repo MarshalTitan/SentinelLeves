@@ -215,11 +215,11 @@ internal static class Fieldcraft
         return -1;
     }
 
-    public unsafe static bool Tick(Entry entry, GameData game, IObjectTable objects, GameClient client, out string status)
+    public unsafe static bool Tick(Entry entry, GameData game, IObjectTable objects, GameClient client, bool fly, out string status)
     {
         status = "Waiting for an active gathering objective.";
         uint category = entry.Category;
-        if (category - 2 <= 1)
+        if (category - 2 <= 1 && client.ReadJournal(entry.Id) == Journal.Active)
         {
             IPlayerCharacter player = objects.LocalPlayer;
             if (player != null && !player.IsDead && client.Available && !client.InCombat && entry.ObjectivePoint?.Territory == client.Territory && player.ClassJob.RowId == (uint)((entry.Category == 2) ? 16 : 17))
@@ -242,6 +242,17 @@ internal static class Fieldcraft
                 status = "Gathering leve items. Waiting for the node to update.";
                 if (now < next)
                 {
+                    return true;
+                }
+                // Survey/evaluation use points, not bag quantities. For collection
+                // objectives stop spending attempts once the event-item goal is met.
+                bool Needed(uint id) => entry.ObjectiveRule is 1 or 4 ||
+                    (entry.EventTargets?.TryGetValue(id, out int goal) == true &&
+                     RouteGuards.NeedEventItem(id, goal, GameClient.ItemCount(id)));
+                if (entry.ObjectiveRule is 2 or 3 && (entry.EventTargets == null || !entry.EventTargets.Keys.Any(Needed)))
+                {
+                    status = "Checking event-item counts. Waiting for the journal to confirm the gathering objective.";
+                    next = now + 1000;
                     return true;
                 }
                 RaptureAtkUnitManager* ptr = RaptureAtkUnitManager.Instance();
@@ -291,7 +302,7 @@ internal static class Fieldcraft
                             {
                                 return true;
                             }
-                            int num3 = Slot(value, addonByName->ItemIds, atkValuesSpan);
+                            int num3 = Slot(value.Where(Needed).ToArray(), addonByName->ItemIds, atkValuesSpan);
                             if (num3 < 0)
                             {
                                 status = "Could not verify a leve item in this window. Select it manually.";
@@ -353,11 +364,11 @@ internal static class Fieldcraft
                     skipped[point] = now + ((integrity == 0) ? 6000 : 15000);
                     target = (point = (integrity = 0u));
                 }
-                IGameObject gameObject2 = objects.Where((IGameObject x) => x.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint && x.IsTargetable && x.Address != 0 && allowed.ContainsKey(x.BaseId) && skipped.GetValueOrDefault(x.BaseId) <= now).MinBy((IGameObject x) => Vector3.DistanceSquared(x.Position, player.Position));
+                IGameObject gameObject2 = objects.Where((IGameObject x) => x.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint && x.IsTargetable && x.Address != 0 && allowed.TryGetValue(x.BaseId, out var ids) && ids.Any(Needed) && skipped.GetValueOrDefault(x.BaseId) <= now).MinBy((IGameObject x) => Vector3.DistanceSquared(x.Position, player.Position));
                 if (gameObject2 == null)
                 {
                     uint num4 = (from id in allowed.Keys
-                        where skipped.GetValueOrDefault(id) <= now && locations.ContainsKey((client.Territory, id))
+                        where skipped.GetValueOrDefault(id) <= now && allowed[id].Any(Needed) && locations.ContainsKey((client.Territory, id))
                         orderby Vector3.DistanceSquared(player.Position, locations[(client.Territory, id)])
                         select id).FirstOrDefault();
                     if (num4 == 0)
@@ -372,14 +383,14 @@ internal static class Fieldcraft
                         skipped[num4] = now + 12000;
                         return true;
                     }
-                    if (client.Approach(new RoutePoint(client.Territory, 0u, vector), fly: false, 4f) != Step.Waiting)
+                    if (client.Approach(new RoutePoint(client.Territory, 0u, vector), fly, 4f) != Step.Waiting)
                     {
                         skipped[num4] = now + 12000;
                     }
                     status = "Searching the leve's gathering route.";
                     return true;
                 }
-                switch (client.Approach(new RoutePoint(client.Territory, 0u, gameObject2.Position), fly: false, 2.4f))
+                switch (client.Approach(new RoutePoint(client.Territory, 0u, gameObject2.Position), fly, 2.4f))
                 {
                 case Step.Blocked:
                     skipped[gameObject2.BaseId] = now + 10000;

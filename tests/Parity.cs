@@ -41,6 +41,8 @@ internal static class Parity
             reference = (string[])adapter.GetType(typeof(Parity).FullName!, true)!
                 .GetMethod(nameof(Exercise))!.Invoke(null, [baseline])!;
         var candidate = Exercise(stage);
+        new DecisionTrace(Assembly.LoadFrom(Path.Combine(stage, "SentinelLeves.dll")),
+            Assembly.LoadFrom(Path.Combine(stage, "SentinelLeves.World.dll")), new()).DeliveryRecovery();
         var known = candidate.Where(x => x.StartsWith("API ")).ToHashSet();
         var contracts = reference.Where(x => x.StartsWith("API ")).ToArray();
         foreach (var api in contracts)
@@ -188,6 +190,50 @@ internal static class Parity
                 }
                 finally { dir.Delete(true); }
             }
+        }
+
+        public void DeliveryRecovery()
+        {
+            var point = Point(147, 7);
+            var place = New("Place", point, "NPC", "Zone", "Region", "Expansion");
+            var items = Many("Ingredient", New("Ingredient", 8u, "Item", 2, true), New("Ingredient", 8u, "Item", 1, true));
+            const ushort id = 932;
+            var options = new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyProperties = true };
+            foreach (int turns in new[] {1, 3, 6})
+            {
+                int cost = turns == 6 ? 10 : 1;
+                var entry = New("Entry", id, "Delivery", "Intro", 40, 5u, "Job", "Type", "Site", place, place, point,
+                    100u, 45u, cost, turns-1, "Reward", items, "Task", Many("Unlock"), 0, null, "", 0u, Array.Empty<uint>());
+                var state = Call("State", "Decode", """{"Queue":[932,932],"Active":true,"Selected":{"AllDeliveries":true}}""")!;
+                void Assert(bool yes, string what) { if (!yes) throw new InvalidDataException("Delivery recovery " + what); }
+                void Equal(string key, int expected) => Assert((int)Get(state,key)! == expected, key);
+                Call(state, "Accepted", cost);
+                Call(state, "Accepted", cost);
+                for (int i=1; i<=turns; ++i)
+                {
+                    Set(state, "PendingHandIn", Many("HandInProof", New("HandInProof",8u,20,5,2,1)));
+                    Set(state, "PendingLeve", id);
+                    state = Call("State", "Decode", JsonSerializer.Serialize(state, state.GetType(), options))!;
+                    int Verify(int nq, int hq) => (int)Call(state, "VerifyDelivery", entry, new Func<uint,(int,int)>(_ => (nq,hq)))!;
+                    Assert(Verify(20,5)==0 && Verify(18,5)==0 && Verify(17,5)<0, "reject pending or mismatched stock");
+                    Assert(Verify(18,4)==1 && Verify(18,4)==0, "credit mixed slots once");
+                    Equal("CurrentDeliveries",i);
+                    Equal("CurrentHq",i);
+                    Equal("Deliveries",i);
+                    Equal("ItemsSubmitted",i*3);
+                    Equal("AcceptedCount",1);
+                    Equal("Spent",cost);
+                    Equal("Done",0);
+                    Assert((int)Call(state,"HandInsRemaining",entry)! == turns-i, "remaining count");
+                }
+                Call(state, "Finish");
+                Equal("Done",1);
+                Equal("CurrentDeliveries",0);
+                Call(state, "Accepted", 0);
+                Equal("AcceptedCount",1);
+                Equal("Spent",cost);
+            }
+            Console.WriteLine("Single, triple and six-order checkpoint, hand-in and allowance tests passed.");
         }
 
         public void Planning()

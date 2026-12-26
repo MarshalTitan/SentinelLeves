@@ -301,7 +301,7 @@ public static partial class World
                 foreach (ref TeleportInfo item4 in *ptr4)
                 {
                     TeleportInfo current = item4;
-                    if (current.TerritoryId == item && current.SubIndex == 0 && current.Ward == 0 && current.Plot == 0 && !current.IsSharedHouse && !current.IsApartment && ptr->IsAetheryteUnlocked(current.AetheryteId) && current.GilCost <= plan.Fare && current.GilCost <= ptr3->GetGil())
+                    if (current.TerritoryId == item && current.SubIndex == 0 && current.Ward == 0 && current.Plot == 0 && !current.IsSharedHouse && !current.IsApartment && ptr->IsAetheryteUnlocked(current.AetheryteId) && current.GilCost <= plan.Fare && state.CanSpend(current.GilCost,ptr3->GetGil()))
                     {
                         Vector3 value2;
                         float item3 = ((dest.Territory == item && atlas.Crystals.TryGetValue(current.AetheryteId, out value2)) ? Vector2.Distance(new Vector2(value2.X, value2.Z), new Vector2(dest.Position.X, dest.Position.Z)) : 9999f);
@@ -318,7 +318,11 @@ public static partial class World
                 nextRoute = now + 5000;
                 return false;
             }
+            // Reserve the fare before dispatch. If a ticket waives it, keep the conservative ceiling.
+            state.SpentGil+=tuple.Item2;
+            if(!Persist()){state.SpentGil-=tuple.Item2;Pause("Unable to save travel budget.");return false;}
             flag = ptr2->Teleport(tuple.Item1, 0);
+            if(!flag){state.SpentGil-=tuple.Item2;Persist();}
         }
         if (!flag)
         {
@@ -390,65 +394,15 @@ public static partial class World
 
     private static bool DeliveryStock(Entry e)
     {
-        if (e.Required.Length == 0)
+        if(e.Materials.Length==0){ Wait("Check the item request.");return false; }
+        foreach(var i in e.Materials)
         {
-            Wait("The required delivery items could not be verified.");
-            return false;
-        }
-        Ingredient[] materials = e.Materials;
-        foreach (Ingredient ingredient in materials)
-        {
-            var (num, num2) = Count(ingredient.Id);
-            if (num < 0)
+            var (nq,hq)=Count(i.Id);
+            if(Expedition.Eligible(plan,i,nq,hq)-reservedFinal.GetValueOrDefault(i.Id)<i.Count*state.HandInsRemaining(e))
             {
-                Wait("Waiting for backpack counts.");
+                Wait("Check eligible unreserved stock for "+i.Name+".");
                 return false;
             }
-            int num3 = ingredient.Count * ((!plan.AllDeliveries) ? 1 : (1 + e.Repeats)) - num - num2;
-            if (num3 <= 0)
-            {
-                continue;
-            }
-            if (lease.IsHeld)
-            {
-                client.ReleaseControls();
-                ReleaseLease();
-            }
-            if (!state.WaitingOrder)
-            {
-                stockInfo = Storage(ingredient.Id);
-                state.WaitingOrder = true;
-                if (!Persist())
-                {
-                    Pause("Order checkpoint failed.");
-                    return false;
-                }
-                Wait("Waiting for delivery stock.");
-                if (e.Trade && plan.AutoWorkshop)
-                {
-                    if (!Workshop(ingredient, num3, start: true))
-                    {
-                        stockInfo += " · Workshop order not confirmed. Check opt-in and queue.";
-                    }
-                    else
-                    {
-                        stockInfo += " · Workshop order accepted.";
-                    }
-                }
-            }
-            Wait($"Need {num3} × {ingredient.Name}. {stockInfo}");
-            return false;
-        }
-        if (state.WaitingOrder)
-        {
-            WorkflowState workflowState = WorkflowPort.Read(host.plugin, "SentinelWorkshop");
-            if ((object)workflowState != null && workflowState.Active)
-            {
-                Wait("Items ready. Waiting for Workshop to finish.");
-                return false;
-            }
-            state.WaitingOrder = false;
-            Persist();
         }
         return true;
     }
@@ -490,14 +444,14 @@ public static partial class World
 
     public static bool Render()
     {
-        if (!loaded || host.window.page != "run")
+        if (!loaded || !insideHub && host.window.page != "run")
         {
             return false;
         }
         try
         {
             EnsureIndex();
-            if (!state.Active)
+            if (!state.Active && !insideHub)
             {
                 if (ImGui.Button(legacy ? "Worldwide leves" : "Local battle batches"))
                 {
@@ -522,36 +476,12 @@ public static partial class World
                 return true;
             }
             Controls();
+            SessionHeader();
             if (ImGui.SmallButton("Report Issue"))
                 message = PlanningPort.Report(host.plugin, Id) ? "Review the local report in Rewind." : "Enable Sentinel Rewind to review an issue.";
 
             ImGui.Separator();
-            if (ImGui.Button("Browser"))
-            {
-                tab = 0;
-            }
-            Row();
-            ImU8String label = new ImU8String(8, 1);
-            label.AppendLiteral("Queue (");
-            label.AppendFormatted(plan.Items.Count);
-            label.AppendLiteral(")");
-            if (ImGui.Button(label))
-            {
-                tab = 1;
-            }
-            Row();
-            if (ImGui.Button("Limits & presets"))
-            {
-                tab = 2;
-            }
-            Row();
-            if (ImGui.Button("Coverage"))
-            {
-                tab = 3;
-            }
-            if (ImGui.GetWindowWidth() > Size * 33) Row();
-            if (ImGui.Button("Efficiency")) tab = 4;
-            ImGui.Separator();
+            NavigationTabs();
             switch (tab)
             {
             case 0:
@@ -563,6 +493,12 @@ public static partial class World
             case 2:
                 OptionsView();
                 break;
+            case 5: LevelPage(); break;
+            case 6: MaterialsPage(); break;
+            case 7: AllowancePage(); break;
+            case 8: GoalPage(); break;
+            case 9: DrawRouteHistory(); break;
+            case 10: TrackerPage(); break;
             case 4:
                 DrawEfficiency();
                 break;
@@ -574,7 +510,7 @@ public static partial class World
                 MtrDependency.Draw(host.plugin, ObsidianStyle.Active ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale,
                     "Provides navigation for local batches and worldwide routes.", required: true, nav: NavigationService);
                 Label("An eligible leve can still be absent from the offer rotation. If a category or large-scale menu is unavailable, select the exact leve manually or skip it in Queue.");
-                Label("Stock from retainers or saddlebags is informational. Move it to your backpack before delivery. Achievement stops require the character’s achievement data to have loaded.");
+                Label("Stored stock is advisory until Workshop verifies a transfer. Achievement stops require the character’s achievement data to have loaded.");
                 break;
             }
             return true;
@@ -623,7 +559,7 @@ public static partial class World
         else
         {
             ImGui.BeginDisabled(plan.Items.Count == 0 || path == "");
-            if (ImGui.Button("Start queue") && !Control("Start"))
+            if (ImGui.Button("Start queue") && !Control("Manual"))
             {
                 message = "Check your character and active automation.";
             }
@@ -673,6 +609,7 @@ public static partial class World
 
     private static bool Match(Entry r)
     {
+        if (!ExtraMatch(r)) return false;
         if (findMaterial != 0 && !r.Materials.Any(i => i.Id == findMaterial)) return false;
         if (!Option(0, r.Issuer?.Expansion) || !Option(1, r.Issuer?.Region) || !Option(2, r.Issuer?.Zone) || !Option(3, r.Issuer?.Npc) || !Option(4, r.Job) || !Option(7, r.Coverage))
         {
@@ -695,7 +632,7 @@ public static partial class World
         {
             return false;
         }
-        if (!r.Search.Contains(query, StringComparison.OrdinalIgnoreCase) || !r.Rewards.Contains(rewards, StringComparison.OrdinalIgnoreCase))
+        if ((!r.Search.Contains(query, StringComparison.OrdinalIgnoreCase) && !MoreSearch(r)) || !r.Rewards.Contains(rewards, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -738,13 +675,14 @@ public static partial class World
         if (ImGui.Button("Clear filters"))
         {
             Array.Clear(selected);
-            findMaterial = 0;
+            findMaterial = 0; starsOnly=false; filterStock=recipientFilter=0;
             query = (rewards = "");
             low = (high = (minimumXp = (minimumGil = 0)));
             ClearFilter();
         }
         if (ImGui.CollapsingHeader("Filters"))
         {
+            MoreFilters();
             int num = ((Width < Size * 34f) ? 2 : 3);
             float nextItemWidth = (Width - ImGui.GetStyle().ItemSpacing.X * (float)(num - 1)) / (float)num;
             for (int i = 0; i < selected.Length; i++)
@@ -772,7 +710,7 @@ public static partial class World
                 ClearFilter();
             }
             Row();
-            if (Number("Max level", ref high, 100))
+            if (Number("Max level", ref high, MaxLevel))
             {
                 ClearFilter();
             }
@@ -858,12 +796,13 @@ public static partial class World
             CollectionsMarshal.AsSpan(list)[0] = value.Id;
             obj.Items = list;
             plan.Loop = false;
-            if (!Control("Start"))
+            if (!Control("Manual"))
             {
                 message = "Check active automation and character status.";
             }
         }
         ImGui.EndDisabled();
+        DetailsExtra(value);
         Label($"#{value.Id} · {value.Title} · {value.Type} · {value.Job} · {value.Cost} allowance(s)");
         if (ImGui.SmallButton("Compare A")) { leftRoute = value.Id; tab = 4; }
         Row();
@@ -940,9 +879,14 @@ public static partial class World
 
     private static void QueueView()
     {
+        QueueToolbar();
         if (state.Active)
         {
-            if (ImGui.Button("Skip current leve") && !client.InCombat && !client.DialogueOpen && !state.WaitingOrder)
+            Label($"Accepted {state.AcceptedCount} · allowances spent {state.Spent} · hand-ins {state.Deliveries} · items {state.ItemsSubmitted} · verified rewards {state.Done}");
+            if (Item is { Delivery:true } selectedRow)
+                Label($"Current entry · {state.CurrentDeliveries} submitted · {state.CurrentHq} HQ items · {state.HandInsRemaining(selectedRow)} hand-ins remaining");
+            if (Item is { Delivery:true } delivery) ReviewDelivery(delivery);
+            if (ImGui.Button("Skip current leve") && !client.InCombat && !client.DialogueOpen && state.BatchId.Length==0 && state.PendingHandIn==null && state.AwaitingReceipt==0 && state.AwaitingAcceptance==0)
             {
                 if (native.Running)
                 {
@@ -953,6 +897,9 @@ public static partial class World
                     client.ReleaseControls();
                 }
                 Record(state.Current, RouteOutcome.Skipped);
+                state.NextRoute();
+                state.WaitingOrder=false;
+                if(state.Leveling){state.Excluded.Add(state.Current);PickNext(false);return;}
                 state.Index++;
                 ResetStep();
                 if (state.Index >= state.Queue.Count)
@@ -965,7 +912,7 @@ public static partial class World
                     Run("Checking the next leve.");
                 }
             }
-            Label("Skipping gives no reward credit. Stop the queue to edit. Orders already accepted by Workshop must be stopped there.");
+            Label("Skipping gives no reward credit. Stop the queue to edit. Resolve pending hand-ins and Workshop orders before skipping.");
         }
         else
         {
@@ -1041,6 +988,7 @@ public static partial class World
         ImGui.BeginDisabled(state.Active || native.Running);
         try
         {
+            ProfileTools();
             bool num = ImGui.Checkbox("Group by zone and levemete", ref plan.Optimize) | ImGui.Checkbox("Repeat the entire queue", ref plan.Loop) | ImGui.Checkbox("Allow paid teleports", ref plan.Teleport) | Number("Gil per teleport", ref plan.Fare, 99999) | Number("Maximum allowances to spend", ref plan.Spend, 9999) | Number("Allowances to keep", ref plan.Reserve, 100) | Number("Stop at level", ref plan.Level, 100) | Number("Stop after verified rewards", ref plan.Limit, 9999) | Number("Stop on achievement ID", ref plan.Goal, 65535);
             if (plan.Goal != 0)
             {
@@ -1049,6 +997,7 @@ public static partial class World
             Label("Zero disables a stop limit. Stops apply before the next pickup. One reward is one completed journal entry.");
             bool num2 = num | ImGui.Checkbox("Prepare all repeat deliveries", ref plan.AllDeliveries) | ImGui.Checkbox("Prefer HQ where available", ref plan.PreferHq) | ImGui.Checkbox("Order missing crafts from Workshop", ref plan.AutoWorkshop);
             Label("Automatic orders require permission in Workshop → Plugins. Orders may consume materials. Only backpack counts satisfy a delivery.");
+            num2 |= RouteSettings();
             num2 |= ImGui.Checkbox("Assist marked enemies on supported partial routes", ref plan.AssistPartial);
             Label("Optional battle and company objectives only. You still handle special mechanics. Manual combat takes priority.");
             if (num2)
@@ -1073,7 +1022,7 @@ public static partial class World
                 ImGui.PushID(num3++);
                 if (ImGui.Button("Load"))
                 {
-                    state.Selected = keyValuePair.Value.Copy();
+                    state.Selected = keyValuePair.Value.Copy(); state.Armed=false;review=null;nextRanking=0;
                     plan.Normalize();
                     preset = keyValuePair.Key;
                     Persist();
@@ -1107,6 +1056,7 @@ public static partial class World
         controlRequest = null;
         NavigationService.OnControl = command => controlRequest = command;
         loaded = true;
+        ConnectHub();
         port = new WorkflowPort(p.plugin, "SentinelLeves", Read, Control);
         native.Observation += NativeObservation;
         planning = new PlanningPort(p.plugin, Id, Suggestions, FindDelivery, DisplaySnapshot, RestoreDisplay);
@@ -1116,6 +1066,7 @@ public static partial class World
     {
         if (build == null)
         {
+            BeginIndex();
             GameData game = sheets.GameData;
             LeveRoute[] routes = host.window.routes;
             Language lang = sheets.Language switch
@@ -1135,6 +1086,7 @@ public static partial class World
         {
             return;
         }
+        DisconnectHub();
         NavigationService.OnControl = null;
         native.Observation -= NativeObservation;
         SwitchLedger("");
@@ -1248,6 +1200,7 @@ public static partial class World
             ReleaseLease();
         }
         SwitchLedger("");
+        ResetProduction();
         state = new State();
         owner = id;
         findMaterial = 0;
@@ -1276,7 +1229,7 @@ public static partial class World
                 message = "Saved queue unreadable. Preserved the original. Check the configuration folder.";
                 return;
             }
-            if (plan.Items.Count > 0)
+            if (plan.Items.Count > 0 || plan.AutoLevel || state.Armed)
             {
                 EnsureIndex();
             }
@@ -1284,6 +1237,7 @@ public static partial class World
             {
                 paused = true;
                 EnsureIndex();
+                if(state.ResumeAfterReload) recoveringAt=Environment.TickCount64+5000;
                 message = "Saved queue restored. Check the journal and press Resume.";
             }
             ClearFilter();
@@ -1310,6 +1264,7 @@ public static partial class World
 
     private static void ResetStep()
     {
+        ResetInteraction();
         ledger.ResetTimers();
         nextEstimate = 0;
         batch = (opening = (arrival = (receipt = (initiating = (closed = (prepared = (suspended = false)))))));
@@ -1337,6 +1292,8 @@ public static partial class World
     private static void Pause(string hint)
     {
         paused = true;
+        recoveringAt=0;
+        OrderControl("Pause");
         message = hint;
         Fieldcraft.Reset();
         Delivery.Reset();
@@ -1367,6 +1324,7 @@ public static partial class World
 
     private static void End(string hint)
     {
+        OrderControl("Cancel");
         state.Active = (paused = (batch = false));
         phase = "Idle";
         message = hint;
@@ -1386,6 +1344,8 @@ public static partial class World
 
     public static void Cancel()
     {
+        requestedStart="";
+        if(state.Armed){state.Armed=false; Persist();}
         if (loaded)
         {
             if (state.Active)
@@ -1416,7 +1376,7 @@ public static partial class World
     {
         bool flag = state.Active || native.Running;
         string text = (paused ? "Paused" : ((!flag) ? "Idle" : ((!native.Running) ? phase : (native.Waiting ? "Waiting" : "Running"))));
-        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && plan.Items.Count > 0 && atlas != null, flag && !paused, paused, flag);
+        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && (plan.Items.Count > 0 || plan.AutoLevel && plan.Targets.Any(x=>x>0)) && atlas != null, flag && !paused, paused, flag);
     }
 
     private static bool Control(string verb)
@@ -1435,24 +1395,52 @@ public static partial class World
             Pause("Paused. Resume to continue.");
             return true;
         }
-        if (verb == "Resume" && paused && (state.Active || native.Running) && lease.TryAcquire())
+        if (verb == "Resume" && paused && (state.Active || native.Running) && (state.BatchId.Length>0 || lease.TryAcquire()))
         {
             NavigationService.Reset();
+            ResetInteraction();
             paused = false;
             next = 0L;
             travelAt = 0L;
+            recoveringAt=0; retryOrder=state.BatchId.Length>0;pollAt=productionAt=0;
             Run("Checking the journal.");
             host.signals.Emit(SignalKind.Resumed);
             return true;
         }
-        if (verb != "Start" || state.Active || native.Running || atlas == null || !client.Available || client.Dead || plan.Items.Count == 0 || plan.Items.Any((ushort id) => !atlas.Rows.ContainsKey(id)) || !lease.TryAcquire())
-        {
-            return false;
-        }
+        bool leveling=verb=="Level" || verb=="Start" && plan.AutoLevel;
+        if (verb is not ("Start" or "Level" or "Manual" or "Full" or "Prepare" or "Ready") ||
+            state.Active || native.Running || atlas==null || !client.Available || client.Dead || path=="" ||
+            state.BatchId.Length>0 || (!leveling && (plan.Items.Count==0 || plan.Items.Any(id=>!atlas.Rows.ContainsKey(id)))) ||
+            !lease.TryAcquire()) return false;
         NavigationService.Reset();
         plan.Normalize();
-        state.Start(atlas.Rows, client.Territory);
+        RefreshJobs(true);
+        state.Start(atlas.Rows,client.Territory);
+        state.SessionStart=Now;
+        state.GilAtStart=Balance();
+        if(plan.StopHour>=0)
+        {
+            var stop=DateTime.Today.AddHours(plan.StopHour);
+            if(stop<=DateTime.Now)stop=stop.AddDays(1);
+            state.StopAt=new DateTimeOffset(stop).ToUnixTimeSeconds();
+        }
+        foreach(var j in plan.Priority)state.StartXp[j]=JobXp(j);
+        state.Full=verb is "Full" or "Prepare" || leveling;
+        state.PrepareOnly=verb=="Prepare";
+        state.Active=false;
+        if(leveling)
+        {
+            if(!PickNext(true)){ReleaseLease();return false;}
+        }
+        else
+        {
+            if(verb=="Ready")state.Queue=ReadyQueue(state.Queue);
+            else if(plan.ReadyFirst)state.Queue=state.Queue.OrderByDescending(id=>StockReady(atlas.Rows[id])).ToList();
+            if(state.Queue.Count==0){message="No eligible stocked entries.";ReleaseLease();return false;}
+            state.Active=true;
+        }
         ResetStep();
+        productionAt=pollAt=0;
         started = Environment.TickCount64;
         paused = false;
         next = 0L;
@@ -1510,6 +1498,15 @@ public static partial class World
                 atlas = build.Result;
                 ClearFilter();
             }
+            IdleTick(tickCount);
+            if(paused && recoveringAt>0 && tickCount>=recoveringAt && IsLive && atlas!=null &&
+               client.Available && !client.Dead && !client.InCombat && !client.DialogueOpen &&
+               state.PendingHandIn==null && state.AwaitingReceipt==0 && state.AwaitingAcceptance==0 &&
+               Item is {} saved && JournalHas(saved.Id)==state.Seen)
+            {
+                recoveringAt=0;
+                Control("Resume");
+            }
             if (paused)
             {
                 return true;
@@ -1554,7 +1551,7 @@ public static partial class World
                 Pause("The saved leve is no longer in the current game data.");
                 return true;
             }
-            StepQueue(item, tickCount);
+            if(!BeforeQueue(item,tickCount)) StepQueue(item, tickCount);
             return paused || !batch;
         }
         catch (Exception exception)
@@ -1645,6 +1642,13 @@ public static partial class World
         {
             return null;
         }
+        if (!RouteGuards.PermitCost(e.Cost, plan.AllowLarge, e.SupportedLarge))
+            return e.Cost == 10 ? (e.SupportedLarge
+                ? "Large-scale pickup costs 10 allowances. Review limitations and explicitly allow it in Limits."
+                : "Large-scale objective has no safe automatic handler. Pickup disabled to protect 10 allowances.")
+                : "The allowance price is unrecognized. Check the live offer manually.";
+        if (e.Delivery && !Delivery.Supported(e))
+            return "No verified recipient and item pairing. Automatic pickup disabled.";
         if (e.Unlocks.Length != 0 && !e.Unlocks.Any((Unlock u) => QuestManager.IsQuestComplete(u.Id)))
         {
             return "Check unlock · " + string.Join(" or ", e.Unlocks.Select((Unlock u) => u.Name));
@@ -1691,11 +1695,18 @@ public static partial class World
             Pause("Field run interrupted. " + native.Status);
             return;
         }
+        if (!ReconcileHandIn(e, now)) return;
         bool flag = JournalHas(e.Id);
+        if (!flag && state.AwaitingAcceptance != 0)
+        {
+            if (CanInteract(e, 1, now))
+                Wait("Acceptance sent. Waiting for the exact journal entry before continuing.");
+            return;
+        }
         if (!state.Seen && flag)
         {
             if (!batch && opening) ledger.Begin(e.Id, now);
-            state.Accepted(prepared ? e.Cost : 0);
+            state.Accepted(prepared || state.AwaitingAcceptance == e.Id ? e.Cost : 0);
             if (!Persist())
             {
                 Pause("Queue checkpoint failed.");
@@ -1723,7 +1734,12 @@ public static partial class World
         }
         if (state.Seen && !flag)
         {
-            if (receipt && History(e.Id))
+            if (state.PendingHandIn != null)
+            {
+                Wait("Waiting for the final item deduction.");
+                return;
+            }
+            if ((receipt || state.AwaitingReceipt == e.Id) && History(e.Id))
             {
                 if (assisted != null && client.DialogueOpen && client.CloseTurnIn(assisted) != Step.Done)
                 {
@@ -1747,7 +1763,7 @@ public static partial class World
             {
                 return;
             }
-            string text2 = plan.StopReason(state.Done, state.Spent, player.Level, Complete(plan.Goal));
+            string text2 = plan.StopReason(state.Done, state.Spent, StopLevel(e), Complete(plan.Goal));
             if (text2 != null)
             {
                 End(text2);
@@ -1771,7 +1787,8 @@ public static partial class World
         }
         else
         {
-            if (e.Delivery && !arrival && !DeliveryStock(e))
+            if (e.Delivery && !arrival && state.PendingHandIn == null && state.AwaitingReceipt == 0 &&
+                state.HandInsRemaining(e) > 0 && !DeliveryStock(e))
             {
                 return;
             }
@@ -1793,7 +1810,7 @@ public static partial class World
             object obj = assisted;
             if (obj == null)
             {
-                obj = e.Route ?? new LeveRoute(e.Id, e.Title, 0u, e.Issuer.Point, e.ObjectivePoint ?? e.Issuer.Point, e.Destination.Point, e.MarkedEnemies)
+                obj = e.Route ?? e.FieldRoute ?? new LeveRoute(e.Id, e.Title, 0u, e.Issuer.Point, e.ObjectivePoint ?? e.Issuer.Point, e.Destination.Point, e.MarkedEnemies)
                 {
                     Category = e.Category,
                     MaxDifficulty = 0
@@ -1851,8 +1868,16 @@ public static partial class World
         {
             client.ReleaseControls();
         }
+        if(Item is {} completed)Completed(completed);
         state.Finish();
         ResetStep();
+        if(state.Leveling)
+        {
+            GiveWay();
+            if(state.LimitReason(Now,Balance()) is {} stop){End(stop);return;}
+            PickNext(false);
+            return;
+        }
         if (!state.Active)
         {
             End($"Queue complete · {state.Done} rewards verified.");
@@ -1888,6 +1913,12 @@ public static partial class World
     private static void Assist(Entry e, LeveRoute route, long now)
     {
         Journal journal = client.ReadJournal(e.Id);
+        if (e.Delivery && journal != Journal.Missing && client.DialogueOpen &&
+            Delivery.VerifyResume(e, client, objects))
+        {
+            arrival = true;
+            closed = true;
+        }
         if (assistingCombat && journal != Journal.Active)
         {
             client.ReleaseControls(keepResultPrompt: true);
@@ -1895,6 +1926,11 @@ public static partial class World
         }
         if (journal == Journal.Missing)
         {
+            if (state.Seen || state.AwaitingAcceptance != 0 || state.AwaitingReceipt != 0)
+            {
+                Wait("Waiting for the selected journal state to settle.");
+                return;
+            }
             if (!opening)
             {
                 if (!Travel(route.Pickup, now))
@@ -1903,15 +1939,42 @@ public static partial class World
                 }
                 opening = true;
             }
-            client.Accept(route);
-            Wait(client.Detail + " If unavailable, check the category and current rotation.");
+            if (!CanInteract(e, 1, now)) return;
+            var accepted = client.Accept(route);
+            if (accepted == Step.Done)
+            {
+                state.AwaitingAcceptance = e.Id;
+                waitSince = now;
+                if (!Persist()) Pause("Could not save the acceptance request. Check the journal.");
+                else Wait("Waiting for the selected journal entry.");
+            }
+            else if (accepted == Step.Blocked) Pause(client.Detail);
+            else Wait(client.Detail + " If unavailable, check the category and current rotation.");
             return;
         }
         if (MatchingReceipt(e) || client.VisibleReward([route]) == e.Id)
         {
-            receipt = true;
-            client.Claim(route);
-            Wait("Matching reward. Waiting for journal removal and completion.");
+            if (!CanInteract(e, 3, now)) return;
+            if (state.PendingHandIn != null)
+            {
+                Wait("Checking the delivery before collecting the reward.");
+                return;
+            }
+            if (state.AwaitingReceipt == e.Id)
+            {
+                Wait("Waiting for the previous reward window to clear.");
+                return;
+            }
+            var claimed = client.Claim(route);
+            if (claimed == Step.Done && client.RewardObserved(e.Id))
+            {
+                receipt = true;
+                state.AwaitingReceipt = e.Id;
+                if (!Persist()) Pause("Could not save the reward request. Recheck the journal.");
+                else Wait("Matching reward. Waiting for journal removal and completion.");
+            }
+            else if (claimed == Step.Blocked) Pause(client.Detail);
+            else Wait(client.Detail);
             return;
         }
         if (opening && !closed)
@@ -1933,7 +1996,14 @@ public static partial class World
                 }
                 arrival = true;
             }
-            if (Delivery.Tick(e, client, objects, plan.PreferHq, plan.AllDeliveries, out string status))
+            if (!CanInteract(e, 2, now)) return;
+            if (Delivery.Tick(e, client, objects, state, () =>
+                {
+                    // A new hand-in invalidates any previous intermediate reward.
+                    receipt = false;
+                    state.AwaitingReceipt = 0;
+                    return Persist();
+                }, out string status))
             {
                 Run(status);
             }
@@ -1963,6 +2033,25 @@ public static partial class World
             break;
         case Journal.Active:
         {
+            if (e.FieldRoute != null)
+            {
+                var options = Options(route);
+                if (!client.SameCharacter || client.Territory != route.Start.Territory)
+                {
+                    Pause("Wrong character or territory for the selected field objective.");
+                    break;
+                }
+                if (client.PlayerActive(options))
+                {
+                    client.YieldControl();
+                    Wait("Yielding to manual control.");
+                    break;
+                }
+                assistingCombat = true;
+                if (client.Fight(route, options) == Step.Blocked) Pause(client.Detail);
+                else Wait(client.Detail);
+                break;
+            }
             if (PartialCombat.MayEngage(plan.AssistPartial, settings.ManualCombat, e.Id,
                 route.Id, client.Territory, route.Start.Territory, e.MarkedEnemies.Length))
             {
@@ -1982,7 +2071,7 @@ public static partial class World
             uint category = e.Category;
             if (category - 2 <= 1)
             {
-                if (Fieldcraft.Tick(e, sheets.GameData, objects, client, out string status2))
+                if (Fieldcraft.Tick(e, sheets.GameData, objects, client, settings.Fly, out string status2))
                 {
                     Run(status2);
                     break;
@@ -2000,6 +2089,17 @@ public static partial class World
             Wait("Checking the selected journal entry.");
             break;
         case Journal.Changed:
+            if (!settled)
+            {
+                var action = client.SettleResult(route, true);
+                if (action != Step.Done)
+                {
+                    if (action == Step.Blocked) Pause(client.Detail);
+                    else Wait(client.Detail);
+                    break;
+                }
+                settled = true;
+            }
             if (!arrival)
             {
                 if (client.DialogueOpen)
@@ -2013,9 +2113,22 @@ public static partial class World
                 }
                 arrival = true;
             }
-            client.Claim(route);
-            receipt |= client.RewardObserved(e.Id);
-            Wait(client.Detail);
+            if (!CanInteract(e, 3, now)) break;
+            if (state.AwaitingReceipt == e.Id)
+            {
+                Wait("Waiting for reward acknowledgement.");
+                break;
+            }
+            var rewardResult = client.Claim(route);
+            if (rewardResult == Step.Done && client.RewardObserved(e.Id))
+            {
+                receipt = true;
+                state.AwaitingReceipt = e.Id;
+                if (!Persist()) Pause("Failed to save the reward request.");
+                else Wait("Waiting for reward acknowledgement.");
+            }
+            else if (rewardResult == Step.Blocked) Pause(client.Detail);
+            else Wait(client.Detail);
             break;
         }
     }

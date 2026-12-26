@@ -52,7 +52,10 @@ internal static class Delivery
 
     private static int deliveries;
 
-    private static int stockBefore;
+    private static readonly bool[] selectedHq = new bool[5];
+
+    internal static bool Submitting(ushort id, long now, int timeout) =>
+        id == leve && submitted != 0 && now - submitted <= timeout * 1000L;
 
     private static int talkCount;
 
@@ -113,7 +116,8 @@ internal static class Delivery
         leve = 0;
         owner = 0uL;
         last = (next = (opened = (menuOpened = (submitted = 0L))));
-        slot = (deliveries = (stockBefore = (talkCount = 0)));
+        slot = deliveries = talkCount = 0;
+        Array.Clear(selectedHq);
         requestId = 0u;
         selectedTitle = (usedHq = (askedHq = (ending = (waitingForNext = false))));
     }
@@ -243,6 +247,10 @@ internal static class Delivery
         }
     }
 
+    internal static bool VerifyResume(Entry e, GameClient client, IObjectTable objects) =>
+        Supported(e) && client.Territory == e.Destination.Point.Territory && !Ambiguous(e)
+        && Recipient(e, objects, titleMenu: false) && client.RestoreRecipient(e.Destination.Point);
+
     private unsafe static bool ValidRequest(Entry e, AddonRequest* window, AgentNpcTrade* agent, UIState* ui)
     {
         if (agent == null || ui == null || window == null || window->Id == 0 || window->EntryCount != e.Required.Length || (agent->AddonId != 0 && agent->AddonId != window->Id) || !agent->IsAgentActive())
@@ -299,7 +307,7 @@ internal static class Delivery
         return num;
     }
 
-    private unsafe static bool Pick(Entry e, AgentNpcTrade* agent, AddonContextIconMenu* menu, UIState* ui, bool preferHq)
+    private unsafe static bool Pick(Entry e, AgentNpcTrade* agent, AddonContextIconMenu* menu, UIState* ui, Plan plan)
     {
         int selectedTurnInSlotItemOptions = agent->SelectedTurnInSlotItemOptions;
         bool flag = agent->SelectedTurnInSlot != slot || menuOpened == 0;
@@ -319,10 +327,12 @@ internal static class Delivery
             InventoryItem* value = agent->SelectedTurnInSlotItemOptionValues[i].Value;
             if (value != null && !value->IsSymbolic && value->ItemId == ingredient.Id && value->Container <= InventoryType.Inventory4 && (value->Flags & ~InventoryItem.ItemFlags.HighQuality) == 0 && value->SpiritbondOrCollectability <= 0 && value->GlamourId == 0 && value->Materia[0] == 0)
             {
-                span[i] = ((value->Flags & InventoryItem.ItemFlags.HighQuality) != 0, value->Quantity);
+                bool hq = (value->Flags & InventoryItem.ItemFlags.HighQuality) != 0;
+                if (RouteGuards.UsableQuality(hq, ingredient.Hq, plan.RequireHq, plan.PreserveHq,
+                    ui->NpcTrade.Requests.Items[slot].WantHQ)) span[i] = (hq, value->Quantity);
             }
         }
-        int num = Choose(span, ingredient.Count, ui->NpcTrade.Requests.Items[slot].WantHQ, preferHq);
+        int num = Choose(span, ingredient.Count, ui->NpcTrade.Requests.Items[slot].WantHQ, plan.PreferHq);
         if (num < 0)
         {
             return false;
@@ -334,6 +344,7 @@ internal static class Delivery
         ptr[2].SetInt(1021003);
         ptr[3].SetInt(0);
         ptr[4].SetInt(0);
+        selectedHq[slot] = span[num].Item1;
         usedHq |= span[num].Item1;
         menuOpened = 0L;
         slot++;
@@ -341,7 +352,7 @@ internal static class Delivery
         return true;
     }
 
-    private unsafe static bool Fill(Entry e, AddonRequest* window, AddonContextIconMenu* context, bool preferHq, long now, out string status)
+    private unsafe static bool Fill(Entry e, AddonRequest* window, AddonContextIconMenu* context, State state, Func<bool> save, long now, out string status)
     {
         status = "Review the active item request. The leve, items or destination could not be verified.";
         AgentNpcTrade* ptr = AgentNpcTrade.Instance();
@@ -357,7 +368,7 @@ internal static class Delivery
         }
         if (opened == 0L || waitingForNext)
         {
-            if (context != null || deliveries > e.Repeats || window->HandOverButton == null || window->HandOverButton->IsEnabled)
+            if (context != null || state.PendingHandIn != null || state.HandInsRemaining(e) == 0 || deliveries > e.Repeats || window->HandOverButton == null || window->HandOverButton->IsEnabled)
             {
                 return false;
             }
@@ -366,18 +377,19 @@ internal static class Delivery
             submitted = (menuOpened = 0L);
             usedHq = (askedHq = (waitingForNext = false));
             slot = 0;
+            Array.Clear(selectedHq);
             next = now + 650;
             status = "Checking the recipient's item request.";
             return true;
         }
-        if (window->Id != requestId || now - opened > 20000)
+        if (window->Id != requestId || now - opened > Math.Max(state.Selected.ResponseSeconds * 1000L, (e.Required.Length*2 + 4L)*state.Selected.InteractionDelay))
         {
             return false;
         }
         if (context != null)
         {
             status = "Review the inventory choice. No suitable regular bag item was verified.";
-            if (now - menuOpened > 4500 || !Pick(e, ptr, context, ui, preferHq))
+            if (now - menuOpened > state.Selected.ResponseSeconds * 1000L || !Pick(e, ptr, context, ui, state.Selected))
             {
                 return false;
             }
@@ -394,7 +406,7 @@ internal static class Delivery
             if (menuOpened != 0L)
             {
                 status = "Waiting for an exact inventory option.";
-                return now - menuOpened < 4500;
+                return now - menuOpened < state.Selected.ResponseSeconds * 1000L;
             }
             menuOpened = now;
             next = now + 350;
@@ -407,9 +419,34 @@ internal static class Delivery
         {
             return now - opened < 15000;
         }
-        stockBefore = Stock(e.Required[0].Id);
-        if (stockBefore < Total(e) || !GameClient.Click(&window->AtkUnitBase, window->HandOverButton))
+        if (state.PendingHandIn != null || state.HandInsRemaining(e) == 0 ||
+            state.Current != e.Id || !state.Seen || window->Id != requestId || !ValidRequest(e, window, ptr, ui))
+            return false;
+        var bags = InventoryManager.Instance();
+        if (bags == null) return false;
+        // Supported() proves the current sheet uses one item across 1..5 slots.
+        uint id = e.Required[0].Id;
+        int hq = 0;
+        for (int i = 0; i < e.Required.Length; i++)
+            if (selectedHq[i]) hq += e.Required[i].Count;
+        int nq = Total(e) - hq;
+        int availableNq = bags->GetInventoryItemCount(id, false, false, false, 0);
+        int availableHq = bags->GetInventoryItemCount(id, true, false, false, 0);
+        if (availableNq < nq || availableHq < hq) return false;
+        state.PendingHandIn = [new(id, availableNq, availableHq, nq, hq)];
+        state.PendingLeve = e.Id;
+        if (!save())
         {
+            state.PendingHandIn = null;
+            state.PendingLeve = 0;
+            status = "Delivery checkpoint failed. No items were handed over.";
+            return false;
+        }
+        if (!GameClient.Click(&window->AtkUnitBase, window->HandOverButton))
+        {
+            state.PendingHandIn = null;
+            state.PendingLeve = 0;
+            save();
             return false;
         }
         submitted = now;
@@ -453,7 +490,7 @@ internal static class Delivery
         return true;
     }
 
-    private unsafe static bool Menu(Entry e, AtkUnitBase* window, PopupMenu* options, bool all, bool craftScene, long now, out string status)
+    private unsafe static bool Menu(Entry e, AtkUnitBase* window, PopupMenu* options, State state, bool craftScene, long now, out string status)
     {
         status = "Review the recipient menu. No unique matching option.";
         bool flag = options == null;
@@ -467,7 +504,7 @@ internal static class Delivery
         {
             return false;
         }
-        if (submitted == 0L && deliveries == 0)
+        if (submitted == 0L && state.PendingHandIn == null && !selectedTitle && GameClient.FindMenu(options, e.Title) >= 0)
         {
             int num = GameClient.FindMenu(options, e.Title);
             if (num < 0 || !GameClient.Fire(window, num))
@@ -479,6 +516,10 @@ internal static class Delivery
             status = "Selected the accepted order by title.";
             return true;
         }
+        // Restore a verified additional-delivery menu after interruption, never
+        // an inventory selection. A fresh request rechecks every individual slot.
+        if (submitted == 0L && craftScene && state.CurrentDeliveries > 0 && deliveries == state.CurrentDeliveries &&
+            state.PendingHandIn == null && !Ambiguous(e)) submitted = now;
         if (!craftScene || submitted == 0L || waitingForNext || ending || now - submitted > 30000 || e.Repeats < 1 || again.Length == 0 || finish.Length == 0 || Ambiguous(e))
         {
             return false;
@@ -489,14 +530,23 @@ internal static class Delivery
         {
             return false;
         }
-        int num4 = Stock(e.Required[0].Id);
-        int num5 = Total(e);
-        if (num4 < 0 || num4 != stockBefore - num5)
+        if (state.PendingHandIn != null || deliveries != state.CurrentDeliveries)
         {
             status = "Waiting for inventory to confirm the delivery.";
-            return now - submitted < 8000;
+            return now - submitted < state.Selected.ResponseSeconds * 1000L;
         }
-        bool flag3 = Continue(deliveries, e.Repeats, num4, num5, all);
+        var bags = InventoryManager.Instance();
+        if (bags == null) return false;
+        uint id = e.Required[0].Id;
+        var plan = state.Selected;
+        int eligible = (plan.RequireHq && e.Required[0].Hq ? 0 : bags->GetInventoryItemCount(id, false, false, false, 0))
+            + (plan.PreserveHq ? 0 : bags->GetInventoryItemCount(id, true, false, false, 0));
+        if (plan.AllDeliveries && deliveries <= e.Repeats && eligible < Total(e))
+        {
+            status = "Another delivery is possible but eligible stock is short. Review this order before ending it.";
+            return false;
+        }
+        bool flag3 = Continue(deliveries, e.Repeats, eligible, Total(e), plan.AllDeliveries);
         if (!GameClient.Fire(window, flag3 ? num2 : num3))
         {
             return false;
@@ -509,7 +559,7 @@ internal static class Delivery
         return true;
     }
 
-    public unsafe static bool Tick(Entry entry, GameClient client, IObjectTable objects, bool preferHq, bool allDeliveries, out string status)
+    public unsafe static bool Tick(Entry entry, GameClient client, IObjectTable objects, State state, Func<bool> save, out string status)
     {
         status = "Waiting for a matching accepted leve and recipient.";
         if (Supported(entry) && client.Available && !client.Dead && !client.InCombat)
@@ -518,11 +568,12 @@ internal static class Delivery
             if (localPlayer != null && client.Territory == entry.Destination.Point.Territory && client.ReadJournal(entry.Id) != Journal.Missing)
             {
                 long tickCount = Environment.TickCount64;
-                if (leve != entry.Id || owner != localPlayer.GameObjectId || tickCount - last > 5000)
+                if (leve != entry.Id || owner != localPlayer.GameObjectId || tickCount - last > state.Selected.ResponseSeconds * 1000L)
                 {
                     Reset();
                     owner = localPlayer.GameObjectId;
                     leve = entry.Id;
+                    deliveries = state.CurrentDeliveries;
                 }
                 last = tickCount;
                 if (client.Ready("JournalResult") != null || client.Ready("Trade") != null || client.Ready("GuildLeve") != null || client.Ready("JournalDetail") != null)
@@ -547,6 +598,11 @@ internal static class Delivery
                         status = "Waiting for the hand-in result or the next order.";
                         return tickCount - Math.Max(opened, submitted) < 15000;
                     }
+                    if (state.PendingHandIn != null || state.HandInsRemaining(entry) == 0)
+                    {
+                        status = "Awaiting the verified reward. No new items will be submitted.";
+                        return false;
+                    }
                     if (Stock(entry.Required[0].Id) < Total(entry))
                     {
                         status = "Move the requested quantities to your main bags.";
@@ -560,11 +616,12 @@ internal static class Delivery
                 bool flag = Recipient(entry, objects, titleMenu: false);
                 if (!flag && ((ptr4 == null && ptr5 == null) || !Recipient(entry, objects, titleMenu: true)))
                 {
+                    status = "The active dialogue does not match the verified recipient.";
                     return false;
                 }
                 if (ptr != null)
                 {
-                    if (flag)
+                    if (flag && (ending || state.PendingHandIn != null))
                     {
                         return Confirm(entry, ptr, tickCount, out status);
                     }
@@ -574,7 +631,7 @@ internal static class Delivery
                 {
                     if (flag)
                     {
-                        return Fill(entry, ptr2, ptr3, preferHq, tickCount, out status);
+                        return Fill(entry, ptr2, ptr3, state, save, tickCount, out status);
                     }
                     return false;
                 }
@@ -584,11 +641,11 @@ internal static class Delivery
                 }
                 if (ptr4 != null)
                 {
-                    return Menu(entry, &ptr4->AtkUnitBase, &ptr4->PopupMenu.PopupMenu, allDeliveries, flag, tickCount, out status);
+                    return Menu(entry, &ptr4->AtkUnitBase, &ptr4->PopupMenu.PopupMenu, state, flag, tickCount, out status);
                 }
                 if (ptr5 != null)
                 {
-                    return Menu(entry, &ptr5->AtkUnitBase, &ptr5->PopupMenu.PopupMenu, allDeliveries, flag, tickCount, out status);
+                    return Menu(entry, &ptr5->AtkUnitBase, &ptr5->PopupMenu.PopupMenu, state, flag, tickCount, out status);
                 }
                 if (!flag || ptr6 == null || ++talkCount > 60)
                 {

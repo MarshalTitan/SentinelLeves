@@ -199,9 +199,12 @@ internal sealed class Atlas
                     }
                 }
                 int num5 = 0;
+                Dictionary<uint, int>? eventTargets = null;
                 List<Ingredient> list3 = new List<Ingredient>();
                 string text3 = "";
                 uint[] marked = Array.Empty<uint>();
+                uint rule = 0;
+                LeveRoute? fieldRoute = null;
                 uint rowId4 = item5.DataId.RowId;
                 dictionary.TryGetValue(num4, out var value4);
                 if (rowId3 >= 4 && rowId3 <= 12 && excelSheet5.TryGetRow(rowId4, out var row6) && row6.Leve.RowId == item5.RowId)
@@ -228,6 +231,7 @@ internal sealed class Atlas
                 flag = rowId3 - 2 <= 1;
                 if (flag && excelSheet6.TryGetRow(rowId4, out var row7))
                 {
+                    rule = row7.Rule.RowId;
                     List<string> list4 = new List<string>();
                     for (int num7 = 0; num7 < row7.RequiredItem.Count; num7++)
                     {
@@ -238,6 +242,7 @@ internal sealed class Atlas
                             {
                                 EventItem valueOrDefault6 = valueNullable8.GetValueOrDefault();
                                 int num8 = ((num7 < row7.RequiredItemQuantity.Count) ? row7.RequiredItemQuantity[num7] : 0);
+                                if (num8 > 0) (eventTargets ??= new())[valueOrDefault6.RowId] = num8;
                                 list4.Add(((num8 > 0) ? $"{num8} × " : "") + valueOrDefault6.Name.ExtractText());
                             }
                         }
@@ -253,9 +258,13 @@ internal sealed class Atlas
                 }
                 if (rowId3 == 1 && excelSheet3.TryGetRow(rowId4, out var row8))
                 {
+                    rule = row8.Rule.RowId;
                     if (value4 == null && place != null && routePoint != null)
                     {
-                        value4 = ExtraBattle.Route(item5, row8, place.Point, routePoint);
+                        var battleRoute = ExtraBattle.Route(item5, row8, place.Point, routePoint);
+                        if (routePoint.Territory == place.Point.Territory && item5.AllowanceCost == 1)
+                            value4 = battleRoute;
+                        else fieldRoute = battleRoute;
                     }
                     if (value4 == null && row8.RowId == rowId4 &&
                         PartialCombat.Supported(rowId3, row8.Rule.RowId, item5.AllowanceCost))
@@ -277,6 +286,7 @@ internal sealed class Atlas
                 }
                 if (rowId3 >= 13 && excelSheet4.TryGetRow(rowId4, out var row9))
                 {
+                    rule = row9.Rule.RowId;
                     Dictionary<uint, string> dictionary4 = new Dictionary<uint, string>();
                     foreach (CompanyLeve.CompanyLeveStructStruct item6 in row9.CompanyLeveStruct)
                     {
@@ -297,11 +307,12 @@ internal sealed class Atlas
                     {
                         1u => "Defend allies",
                         2u => "Intercept enemies",
-                        3u => "Break through",
+                        3u => "Reveal disguised enemies",
+                        4u => "Support allies",
                         5u => "Lure enemies",
                         _ => "Company operation",
                     } + " · " + string.Join(", ", dictionary4.Values);
-                    if (row9.Rule.RowId == 2 && place != null && routePoint != null && routePoint.Territory == place.Point.Territory && item5.AllowanceCost == 1 && dictionary4.Count > 0)
+                    if ((row9.Rule.RowId is 1 or 2) && place != null && routePoint != null && routePoint.Territory == place.Point.Territory && item5.AllowanceCost == 1 && dictionary4.Count > 0)
                     {
                         value4 = new LeveRoute(num4, text2, 1u, place.Point, routePoint, place.Point, dictionary4.Keys.ToArray())
                         {
@@ -350,7 +361,10 @@ internal sealed class Atlas
                 string search = $"{num4} {text2} {text4} {text6} {text7} {place} {place2} {text3} {item5.PlaceNameStartZone.Value.Name.ExtractText()}";
                 Rows.Add(num4, new Entry(num4, text2, item5.Description.ExtractText(), item5.ClassJobLevel, rowId3, text4, text6, text7, place, place2, routePoint, item5.ExpReward, item5.GilReward, item5.AllowanceCost, num5, string.Join(", ", hashSet2), list3.ToArray(), text3, list2.ToArray(), rank, value4, search, (uint)Math.Max(0, item5.LeveAssignmentType.Value.Icon), dictionary3.GetValueOrDefault(rowId3, new List<uint>()).ToArray())
                 {
-                    MarkedEnemies = marked
+                    MarkedEnemies = marked,
+                    FieldRoute = fieldRoute,
+                    EventTargets = eventTargets,
+                    ObjectiveRule = rule
                 });
             }
             catch (Exception ex)

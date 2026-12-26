@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace SentinelLeves;
 
-internal sealed class Plan
+internal sealed partial class Plan
 {
     public bool Optimize;
 
@@ -38,11 +38,14 @@ internal sealed class Plan
     {
         Plan obj = (Plan)MemberwiseClone();
         obj.Items = Items.ToList();
+        CopyExtra(obj);
         return obj;
     }
 
     public void Normalize()
     {
+        NormalizeExtra();
+        RouteNormalize();
         Spend = Math.Clamp(Spend, 0, 9999);
         Reserve = Math.Clamp(Reserve, 0, 100);
         Limit = Math.Clamp(Limit, 0, 9999);

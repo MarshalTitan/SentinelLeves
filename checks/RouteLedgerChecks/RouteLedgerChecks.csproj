@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../src/SentinelLeves.World/RouteLedger.cs" Link="RouteLedger.cs" />
     <Compile Include="../../src/SentinelLeves.World/PartialCombat.cs" Link="PartialCombat.cs" />
+    <Compile Include="../../src/SentinelLeves/RouteGuards.cs" Link="RouteGuards.cs" />
   </ItemGroup>
 </Project>

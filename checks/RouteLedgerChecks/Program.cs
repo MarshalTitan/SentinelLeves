@@ -10,6 +10,46 @@ void Check(bool passed, string label)
     checks++;
 }
 
+const string template = "Large-scale tradecraft ( allowances)";
+Check(RouteGuards.LargeMenu("Large-scale tradecraft (10 allowances)", template), "priced large-scale category");
+Check(RouteGuards.LargeMenu("大規模任務（１０枚）", "大規模任務（枚）"), "localized price");
+foreach (string label in new[] { "", "Large-scale tradecraft ( allowances)", "Large-scale tradecraft (1 allowances)",
+    "Other (10 allowances)", "Large-scale tradecraft (10 allowances) 10", "Large-scale tradecraft (100 allowances)" })
+    Check(!RouteGuards.LargeMenu(label, template), "reject unknown or conflicting price");
+for (int cost = 0; cost < 12; cost++)
+for (int mask = 0; mask < 4; mask++)
+    Check(RouteGuards.PermitCost(cost, (mask&1)!=0, (mask&2)!=0) == (cost == 1 || (cost == 10 && mask == 3)), "permission and handler");
+foreach (int cost in new[] {1, 2, 10})
+for (uint rule = 0; rule <= 12; rule++)
+    Check(RouteGuards.CrossZoneBattle(rule, cost) == (cost != 2 && new uint[] {1,2,3,6,8,10,11}.Contains(rule)), "field handler list");
+for (int flags = 0; flags < 8; flags++)
+foreach (float distance in new float[] {0, 1225, 1226, -1, float.NaN})
+    Check(RouteGuards.IsDirectTarget((flags&1)!=0, (flags&2)!=0, (flags&4)!=0, distance) ==
+        (flags is >= 1 and <= 3 && distance >= 0 && distance <= 1225), "only nearby marked or attacking targets under automation");
+Check(!RouteGuards.UsableQuality(false, true, true, false, false), "HQ requested");
+Check(!RouteGuards.UsableQuality(false, false, false, false, true), "HQ game requirement");
+Check(RouteGuards.UsableQuality(false, false, true, true, false), "non-HQ eligible fish");
+Check(!RouteGuards.UsableQuality(true, true, false, true, false), "protect HQ stock");
+Check(RouteGuards.UsableQuality(true, true, true, false, true), "HQ hand-in");
+Check(RouteGuards.Delta(3, 2, 2, 1, 3, 2) == 0, "unconfirmed hand-in");
+Check(RouteGuards.Delta(3, 2, 2, 1, 1, 2) == 0, "partial HQ/NQ decrement");
+Check(RouteGuards.Delta(3, 2, 2, 1, 1, 1) == 1, "mixed slots verified");
+Check(RouteGuards.Delta(3, 2, 2, 1, 0, 2) < 0, "wrong quality withdrawn");
+Check(RouteGuards.Delta(3, 2, 2, 1, 4, 1) < 0, "intervening inventory growth");
+Check(RouteGuards.Delta(3, 2, 2, 1, -1, -1) == 0, "inventory not ready");
+Check(RouteGuards.Delta(1, 2, 2, 1, 1, 1) < 0, "invalid checkpoint");
+Check(RouteGuards.Delta(3, 2, 0, 0, 3, 2) < 0, "empty checkpoint");
+foreach (int max in new[]{1,3,6})
+for (int i=0;i<=max+1;i++)
+{
+    Check(RouteGuards.Remaining(max-1, true, i) == Math.Max(0, max-i), "repeated deliveries after interruption");
+    Check(RouteGuards.Remaining(max-1, false, i) == (i==0?1:0), "single hand-in");
+}
+Check(RouteGuards.NeedEventItem(2_000_001, 10, 9), "one gathering item left");
+Check(!RouteGuards.NeedEventItem(2_000_001, 10, 10), "finished threshold");
+Check(!RouteGuards.NeedEventItem(2_000_001, 10, null), "bags unavailable");
+Check(!RouteGuards.NeedEventItem(1_000, 10, 5), "reject non-event item");
+
 const long now = 1_780_000_000;
 foreach (uint category in new uint[] {1, 2, 4, 7, 13, 14, 15, 16})
 foreach (uint rule in Enumerable.Range(1, 11).Select(i => (uint)i))

@@ -11,6 +11,14 @@ internal sealed record Entry(ushort Id, string Title, string Intro, int Level, u
             Count = g.Sum((Ingredient x) => x.Count)
         }).ToArray();
 
+    // World handles inter-territory travel. The local batch controller requires one zone.
+    internal LeveRoute? FieldRoute { get; init; }
+    internal System.Collections.Generic.Dictionary<uint, int>? EventTargets { get; init; }
+    internal uint ObjectiveRule { get; init; }
+    internal bool SupportedLarge => Cost == 10 && (FieldRoute != null ||
+        (Gather && ObjectivePoint != null && ObjectiveRule is >= 1 and <= 4) ||
+        (Delivery && SentinelLeves.Delivery.Supported(this)));
+
     internal uint[] MarkedEnemies { get; init; } = System.Array.Empty<uint>();
 
     public bool Trade
@@ -69,7 +77,7 @@ internal sealed record Entry(ushort Id, string Title, string Intro, int Level, u
         {
             if (Cost == 1 && Issuer != null && Destination != null)
             {
-                if (!(Route != null) && (!Delivery || Required.Length == 0))
+                if (Route == null && FieldRoute == null && (!Delivery || Required.Length == 0))
                 {
                     if (Gather)
                     {
@@ -107,7 +115,9 @@ internal sealed record Entry(ushort Id, string Title, string Intro, int Level, u
             {
                 return Details;
             }
-            return "Large-scale menu may need manual selection. " + Details;
+            return SupportedLarge
+                ? "10 allowances. Opt in and supervise the priced category, handoff and reward. " + Details
+                : "10 allowances. Automatic pickup blocked. " + Details;
         }
     }
 
@@ -115,6 +125,9 @@ internal sealed record Entry(ushort Id, string Title, string Intro, int Level, u
     {
         get
         {
+            if (FieldRoute != null) return "Cross-zone pickup, objective travel, combat, return and verified reward. Test under supervision.";
+            if (Route != null && Category >= 13 && ObjectiveRule == 1)
+                return "Company defense, wave targeting, return and verified reward. Test under supervision.";
             if (!(Route != null))
             {
                 if (!(Issuer == null))

@@ -384,11 +384,16 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             Pointer<Director> current = director;
             Director* value = current.Value;
-            if (value != null && value->Info.EventId.ContentId == EventHandlerContent.BattleLeveDirector && (((LeveDirector*)value)->LeveId == id || value->Info.EventId.EntryId == id))
-            {
-                activeDirectorEntry = value->Info.EventId.EntryId;
-                return true;
-            }
+            if (value == null || id == 0) continue;
+            var evt = value->Info.EventId;
+            if (evt.ContentId is not (EventHandlerContent.BattleLeveDirector or
+                EventHandlerContent.GatheringLeveDirector or EventHandlerContent.CompanyLeveDirector)) continue;
+            // The event entry can be a data row shared by different leve versions.
+            // An explicit director leve ID always takes precedence.
+            var activeId = ((LeveDirector*)value)->LeveId;
+            if ((activeId == 0 ? evt.EntryId : activeId) != id) continue;
+            activeDirectorEntry = evt.EntryId;
+            return true;
         }
         return false;
     }
@@ -580,8 +585,11 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         }
         dialogue.FieldControl();
         var enemy = PickEnemy(route, player, 0, false);
-        if (enemy == null || !LeveRules.OnRoster(route, enemy.NameId) ||
-            Vector3.DistanceSquared(player.Position, enemy.Position) > 35f * 35f)
+        // PickEnemy already checked hostility, direction of casts, conflicting events
+        // and ownership. Do not drop an incidental attacker at the roster check.
+        if (enemy == null || !TryMatchEnemy(enemy, route, player, InCombat, out var threat, out _, out _) ||
+            !RouteGuards.IsDirectTarget(LeveRules.OnRoster(route, enemy.NameId), threat != Threat.None,
+                settings.Manual, Vector3.DistanceSquared(player.Position, enemy.Position)))
         {
             if (engaging != 0 || assignedTarget != 0) EndDefense();
             return Wait("No matching enemy in range. Follow the journal for the remaining objective.");
@@ -778,7 +786,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         }
         GameObject* address = (GameObject*)npc.Address;
         icon = address->NamePlateIconId;
-        bool flag = address->EventId.ContentId == EventHandlerContent.BattleLeveDirector;
+        bool flag = address->EventId.ContentId is EventHandlerContent.BattleLeveDirector or EventHandlerContent.CompanyLeveDirector;
         ushort entryId = address->EventId.EntryId;
         bool flag2 = route != null && flag && (entryId == route.Id || (activeDirectorEntry != 0 && entryId == activeDirectorEntry));
         ushort fateId = address->FateId;
@@ -1170,7 +1178,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         AtkUnitBase* ptr = Ready("GuildLeve");
         if (ptr != null)
         {
-            if (conversationNpc != route.Pickup.NpcId)
+            if (conversationNpc != route.Pickup.NpcId || route.Pickup.Territory != Territory || !AtPickup(route))
             {
                 return Block("The leve list did not come from the selected levemete.");
             }
@@ -1213,6 +1221,9 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                 AddonJournalDetail* ptr2 = (AddonJournalDetail*)Ready("JournalDetail");
                 if (Same(AtkText(ptr, 1233), route.Name) && ptr2 != null)
                 {
+                    var agent = AgentLeveQuest.Instance();
+                    if (agent != null && agent->IsAgentActive() && agent->LeveRowId != 0 && agent->LeveRowId != route.Id)
+                        return Wait("Waiting for the selected leve ID in the detail window.");
                     if (!CanAct())
                     {
                         return Step.Waiting;
@@ -1245,7 +1256,10 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                 15u => 11u,
                 _ => World.Assignment(route),
             };
-            int num2 = FindMenu(&ptr3->PopupMenu.PopupMenu, catalog.AssignmentText(id));
+            var label = catalog.AssignmentText(id);
+            int num2 = id is >= 14 and <= 16
+                ? FindLargeMenu(&ptr3->PopupMenu.PopupMenu, label)
+                : FindMenu(&ptr3->PopupMenu.PopupMenu, label);
             if (num2 < 0)
             {
                 return Block("The levemete menu does not offer the selected levequest category.");
@@ -1613,6 +1627,16 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         return Interact(route.TurnIn);
     }
 
+    internal bool RestoreRecipient(RoutePoint point)
+    {
+        if (!SameCharacter || point.NpcId == 0 || point.Territory != Territory ||
+            !DialogueOpen || InCombat || Player is not { } player ||
+            FindNpc(point) is not { } npc || Vector3.DistanceSquared(player.Position, npc.Position) > 25f)
+            return false;
+        conversationNpc = point.NpcId;
+        return true;
+    }
+
     public unsafe Step Interact(RoutePoint point)
     {
         if (Visible("Talk"))
@@ -1792,6 +1816,19 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         return true;
     }
 
+    private unsafe static int FindLargeMenu(PopupMenu* popup, string template)
+    {
+        if (popup == null || popup->EntryNames == null || popup->EntryCount is < 1 or > 40) return -1;
+        int found = -1;
+        for (int i = 0; i < popup->EntryCount; i++)
+        {
+            if (!RouteGuards.LargeMenu(CString((nint)popup->EntryNames[i].Value), template)) continue;
+            if (found >= 0) return -1;
+            found = i;
+        }
+        return found;
+    }
+
     public unsafe static int FindMenu(PopupMenu* popup, string text)
     {
         bool flag = popup == null || popup->EntryNames == null;
@@ -1908,7 +1945,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         visitedSpots.Clear();
     }
 
-    private unsafe static int? ItemCount(uint id)
+    internal unsafe static int? ItemCount(uint id)
     {
         InventoryManager* ptr = InventoryManager.Instance();
         if (ptr == null || id == 0)

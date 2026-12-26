@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace SentinelLeves;
 
-internal sealed class State
+internal sealed partial class State
 {
     public int Index;
 
@@ -45,6 +45,8 @@ internal sealed class State
 
     public void Start(IReadOnlyDictionary<ushort, Entry> rows, uint here)
     {
+        ResetRouteCounters();
+        ResetSession();
         Queue = Selected.Order(rows, here);
         Index = (Done = (Spent = 0));
         Active = Queue.Count > 0;
@@ -56,12 +58,15 @@ internal sealed class State
         if (!Seen)
         {
             Seen = true;
+            if (cost > 0) AcceptedCount++;
+            AwaitingAcceptance = 0;
             Spent += Math.Max(0, cost);
         }
     }
 
     public void Finish()
     {
+        NextRoute();
         Index++;
         Done++;
         Seen = (WaitingOrder = false);
@@ -87,6 +92,15 @@ internal sealed class State
             Plan plan = (state2.Selected = new Plan());
         }
         state.Selected.Normalize();
+        state.Stars??=new();
+        state.Observed??=new();
+        state.Requested??=new();
+        state.Support??=new();
+        state.StartXp??=new();
+        state.BatchId??="";
+        state.Excluded??=new();
+        if(state.Leveling && (state.Job is <8 or >18 || state.Target is <1 or >255))
+            state.Active=false;
         state2 = state;
         if (state2.Queue == null)
         {
