@@ -22,7 +22,7 @@ public static partial class World
                 case 3: next.Recurring=true;next.EndAt=80;next.StartAt=97;break;
                 case 4:case 5: next.AutoLevel=true;Array.Fill(next.Targets,MaxLevel,presetKind==4?0:8,presetKind==4?8:3);tab=5;break;
                 case 6: next.Items=next.Items.Where(i=>atlas!.Rows[i].Category==4).ToList();break;
-                case 7: next.Items=ReadyQueue(next.Items);next.ReadyFirst=true;break;
+                case 7: next.StockOnly=true;next.ReadyFirst=true;break;
                 case 8: next.Mode=5;next.ReadyFirst=true;break;
                 case 9: next.Fare=0;next.Mode=4;break;
                 case 10:next.PrepareAll=true;next.AutoWorkshop=true;next.AllDeliveries=true;tab=6;break;
@@ -43,7 +43,7 @@ public static partial class World
                 if(p.Items==null || p.Items.Count>250 || p.Items.Any(id=>!atlas!.Rows.ContainsKey(id)))throw new FormatException();
                 p.Normalize();
                 p.Buy=p.Gather=p.Hunt=p.AutoEquip=p.BetterSet=p.Supporting=p.Teleport=p.AllowLarge=p.Storage=false;
-                p.AutoWorkshop=p.AssistPartial=p.Loop=p.AutoLevel=p.Recurring=false;
+                p.UpgradeGear=p.AdvancePrep=p.AutoWorkshop=p.AssistPartial=p.Loop=p.AutoLevel=p.Recurring=false;
                 p.MaxGil=0;
                 state.Selected=p;state.Armed=state.ResumeAfterReload=false;
                 nextRanking=0;review=null;Persist();ClearFilter();message="Imported for review. Recheck permissions and limits.";

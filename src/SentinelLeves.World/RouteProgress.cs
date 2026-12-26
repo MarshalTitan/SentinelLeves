@@ -156,7 +156,7 @@ public static partial class World
         if (!paused || state.PendingHandIn is not { Length:1 } pending ||
             state.PendingLeve != e.Id || pending[0] is not {} proof ||
             !state.Seen || !IsLive || !client.Available || !JournalHas(e.Id) ||
-            client.DialogueOpen || client.InCombat || client.Dead || !client.SameCharacter ||
+            client.DialogueOpen || client.InCombat || client.Dead || FreeSlots() < 0 ||
             Count(proof.Id) != (proof.Nq, proof.Hq)) return;
         Label("Inventory is unchanged. Only clear this request if you cancelled the hand-in in game.");
         if (!ImGui.Button("I cancelled the pending hand-in")) return;
@@ -176,6 +176,13 @@ public static partial class World
     private static bool ReconcileHandIn(Entry e, long now)
     {
         if (state.PendingHandIn == null) return true;
+        // Until all four bags are loaded, an unread container may look empty.
+        // IsLive verifies the saved character even before GameClient.Prepare.
+        if (!IsLive || FreeSlots() < 0)
+        {
+            Wait("Waiting for this character's inventory before checking the pending hand-in.");
+            return false;
+        }
         int delta = state.VerifyDelivery(e, Count);
         if (delta < 0)
         {

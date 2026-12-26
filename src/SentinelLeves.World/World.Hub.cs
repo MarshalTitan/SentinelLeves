@@ -6,6 +6,8 @@ using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using SentinelCore.Ipc;
+using SentinelCore.UI;
+using Dalamud.Interface.Utility;
 
 namespace SentinelLeves;
 
@@ -22,6 +24,9 @@ public static partial class World
         host.plugin.UiBuilder.Draw+=DrawTracker;
         try
         {
+            var goals=host.plugin.GetIpcProvider<uint,bool>("Sentinel.SentinelLeves.Achievement.v1");
+            goals.RegisterFunc(OpenAchievement);
+            disconnect+=goals.UnregisterFunc;
             var draw=host.plugin.GetIpcProvider<string,bool>("Sentinel.SentinelLeves.DrawHub.v1");
             draw.RegisterFunc(Embedded);
             disconnect+=draw.UnregisterFunc;
@@ -42,9 +47,17 @@ public static partial class World
             foreach(System.Action remove in disconnect.GetInvocationList())try{remove();}catch{}
         disconnect=null;
     }
+    private static bool OpenAchievement(uint id)
+    {
+        if(!IsLive || id==0 || id>65535 || atlas!=null && !atlas.Achievements.ContainsKey(id))return false;
+        EnsureIndex();legacy=false;host.window.page="run";
+        tab=hubTab=8;goalQuery=id.ToString();
+        host.window.OpenExpanded();return true;
+    }
+
     private static bool Append(string csv)
     {
-        if(!IsLive || state.Active || native.Running || csv==null || csv.Length>1500 || path=="")return false;
+        if(!IsLive || !Editing || csv==null || csv.Length>1500 || path=="")return false;
         if(atlas==null){EnsureIndex();return false;}
         var ids=csv.Split(',');
         if(ids.Length+plan.Items.Count>250)return false;
@@ -57,7 +70,8 @@ public static partial class World
         var old=plan.Items;
         bool auto=plan.AutoLevel;
         plan.Items=nextItems;plan.AutoLevel=false;
-        if(!Persist()){plan.Items=old;plan.AutoLevel=auto;return false;}
+        bool armed=state.Armed;state.Armed=false;
+        if(!Persist()){plan.Items=old;plan.AutoLevel=auto;state.Armed=armed;return false;}
         review=null;hubTab=1;liveUntil=0;
         return true;
     }
@@ -118,7 +132,7 @@ public static partial class World
             Job=Expedition.Code(job),Level=progress.Level,Target=target,Xp=progress.Xp,RemainingXp=ToTarget(job,target),
             Allowances=client.Allowances,Reserve=state.Reserve,Required=n.Allowances,Missing=missing,state.Deliveries,
             state.Done,Total=state.Leveling&&state.Active ? 0:state.Active ? state.Queue.Count:plan.Items.Count,
-            state.Spent,Profit=state.GilAtStart>=0 && balance>=0 ? balance-state.GilAtStart:0,Eta=Remaining(),
+            state.Spent,Profit=!state.Active && state.EndTime>0 ? (state.NetAtEnd==long.MinValue?0:state.NetAtEnd) : state.GilAtStart>=0 && balance>=0 ? balance-state.GilAtStart:0,Eta=Remaining(),
             Order=state.BatchId==""?"":$"{state.OrderState} {state.OrderDone}/{state.OrderTotal}",
             Destination=(state.Seen?Item?.Destination:Item?.Issuer)?.Zone??"",Recommendation=hint,state.Tracker,
             Accepted=state.AcceptedCount,NextAllowance=QuestManager.GetNextLeveAllowancesUnixTimestamp(),
@@ -131,6 +145,9 @@ public static partial class World
         if(!loaded || !IsLive || !state.Tracker || !state.Active)return;
         var flags=ImGuiWindowFlags.AlwaysAutoResize|ImGuiWindowFlags.NoCollapse|ImGuiWindowFlags.NoFocusOnAppearing;
         if(state.Locked)flags|=ImGuiWindowFlags.NoMove;
+        using var style=new SentinelModernStyleScope();
+        style.Push(ImGuiHelpers.GlobalScale);
+        using var accent=Appearance.Resolve(settings.Theme)==Obsidian.Theme?ObsidianStyle.Push(settings.Design,host.window.Fonts):default;
         bool open=state.Tracker;
         bool show=ImGui.Begin("Leves & Workshop###SentinelLevesTracker"+owner.ToString("x"),ref open,flags);
         try

@@ -233,7 +233,77 @@ internal static class Parity
                 Equal("AcceptedCount",1);
                 Equal("Spent",cost);
             }
+            ExpeditionChecks();
             Console.WriteLine("Single, triple and six-order checkpoint, hand-in and allowance tests passed.");
+        }
+
+        private void ExpeditionChecks()
+        {
+            int checks=0;
+            void Assert(bool condition,string reason)
+            {
+                if(!condition)throw new InvalidDataException("Production regression · "+reason);
+                checks++;
+            }
+            int N(object obj,string field)=>(int)Get(obj,field)!;
+            object Make(uint cat,int cost,int turns)
+            {
+                var product=Many("Ingredient",New("Ingredient",27878u,"Coffee Biscuit",3,true));
+                return New("Entry",(ushort)1477,"Delivery","",78,cat,"","","",null,null,null,100u,100u,cost,turns-1,
+                    "",product,"",Many("Unlock"),0,null,"",0u,Array.Empty<uint>());
+            }
+            var plan=New("Plan");
+            Set(plan,"AllDeliveries",true);
+            var item=New("Ingredient",27878u,"Biscuit",3,true);
+            Assert(!(bool)Get(plan,"UpgradeGear")! && !(bool)Get(plan,"AutoLevel")! && !(bool)Get(plan,"Buy")!,"opt-in only");
+            foreach(int job in Enumerable.Range(8,11))
+                Assert((int)Call("Expedition","JobOf",Make((uint)(job<16?job-3:job-14),1,1))! ==job,"assignment");
+            foreach(var (turns,runs,stock,ready,cost) in new[]{(3,20,72,8,1),(3,50,450,50,1),(1,10,0,0,1),(6,1,17,0,10)})
+            {
+                var e=Make(12,cost,turns);
+                var rows=Many("Entry",Enumerable.Repeat(e,runs).ToArray());
+                object Batch(int remaining,Func<ushort,bool>? owned)=>
+                    Call("Expedition","Calculate",rows,plan,new Func<object,int>(_=>stock),remaining,owned)!;
+                var b=Batch(-1,null);
+                var qty=N(((Array)Get(b,"Items")!).GetValue(0)!,"Quantity");
+                Assert(qty==runs*turns*3 && N(b,"Allowances")==runs*cost,"allowances, quantity");
+                Assert(N(b,"Ready")==ready && N(b,"HandIns")==runs*turns,"hand-ins, allocation");
+                if(runs==20)Assert(qty-stock==108,"180 minus 72");
+                b=Batch(turns-1,_=>true);
+                Assert(N(b,"Allowances")==cost*(runs-1) && N(b,"HandIns")==runs*turns-1,"credit only once");
+            }
+            int Eligible()=>(int)Call("Expedition","Eligible",plan,item,2,3)!;
+            Assert(Eligible()==5,"ordinary stock");Set(plan,"RequireHq",true);
+            Assert(Eligible()==3,"HQ only");Set(plan,"PreserveHq",true);Call(plan,"Normalize");
+            Assert(Eligible()==2 && !(bool)Get(plan,"RequireHq")!,"protect HQ");
+            for(int requested=0;requested<=50;requested++)
+                for(int yield=1;yield<=5;yield++)
+                    Assert((int)Call("Expedition","YieldOperations",requested,3,yield)! ==
+                        Math.Max(0,(int)Math.Ceiling((requested-3)/(double)yield)),"recipe yields");
+            for(int mode=0;mode<8;mode++)
+            {
+                Set(plan,"Mode",mode);
+                double Score(long xp,int time,int price,int needed,int held)=>
+                    (double)Call("Expedition","Score",plan,xp,time,price,1,needed,held,0,100L,0)!;
+                Assert(Score(500,60,10,0,3)>Score(100,120,20,3,0),"rank "+mode);
+            }
+            var clone=Call(plan,"Copy")!;
+            ((int[])Get(clone,"Targets")!)[0]=100;
+            Assert(((int[])Get(plan,"Targets")!)[0]==0,"per-profile target isolation");
+            var state=Call("State","Decode","""{"Selected":{"MaxGil":100,"MinGil":100,"Targets":[70],"Priority":[8,8],"Daily":1,"SessionMinutes":10},"Active":true,"Queue":[1477],"NeedsReview":true,"BatchId":"checkpoint","SpentGil":50,"SessionStart":1000}""")!;
+            var restored=Get(state,"Selected")!;
+            Assert(((int[])Get(restored,"Priority")!).Distinct().Count()==11 && ((int[])Get(restored,"Targets")!).Length==11,"bad targets");
+            Assert((string)Get(state,"BatchId")! == "checkpoint" && (bool)Get(state,"NeedsReview")!,"saved pause");
+            Assert((bool)Call(state,"CanSpend",50L,150L)! && !(bool)Call(state,"CanSpend",51L,500L)! &&
+                   !(bool)Call(state,"CanSpend",1L,100L)!,"session and balance");
+            Assert(Call(state,"LimitReason",1600L,150L)!=null && Call(state,"LimitReason",1599L,150L)==null,"time");
+            Set(state,"CompletedDay",1);
+            Assert(Call(state,"LimitReason",1599L,150L)!=null,"daily");
+            foreach(var (skill,cp,gain) in new[]{(5,2,true),(5,1,false),(4,2,false),(3,4,false)})
+                Assert((bool)Call("World","GearGain",new Dictionary<uint,int>{{70,4},{11,2}},new Dictionary<uint,int>{{70,skill},{11,cp}})! == gain,"gear safety");
+            foreach(var (cat,key,first,last,unique) in new[]{(36,181,5,5,true),(36,191,4,4,true),(36,179,2,4,false),(51,141,13,13,false),(57,10,0,0,false)})
+                Assert(((uint,uint,bool))Call("Atlas","GoalAssignments",(uint)cat,(uint)key)! == ((uint)first,(uint)last,unique),"achievement assignment");
+            Console.WriteLine($"Delivery batch, leveling, profile, gear and achievement checks passed · {checks}.");
         }
 
         public void Planning()

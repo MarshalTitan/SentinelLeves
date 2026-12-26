@@ -69,8 +69,8 @@ public static partial class World
         for(int p=0;p<4;p++)
         {
             var bag=inv->GetInventoryContainer((InventoryType)p);
-            if(bag==null || !bag->IsLoaded)return -1;
-            for(int i=0;i<bag->Size;i++) if(bag->GetInventorySlot(i)->ItemId==0)slots++;
+            if(bag==null || !bag->IsLoaded || bag->Items==null || bag->Size is <=0 or >256)return -1;
+            for(int i=0;i<bag->Size;i++) if(bag->Items[i].ItemId==0)slots++;
         }
         return slots;
     }
@@ -123,7 +123,8 @@ public static partial class World
         if(!e.Prepared || e.Cost!=1 || !e.Fits((uint)job,level) || state.Excluded.Contains(e.Id))return false;
         if(JournalHas(e.Id)) return true;
         if(e.Unlocks.Length>0 && !e.Unlocks.Any(u=>QuestManager.IsQuestComplete(u.Id)))return false;
-        if(plan.Goal>0 && atlas!.Achievements.ContainsKey((uint)plan.Goal) && !e.Goals.Contains((uint)plan.Goal))return false;
+        if(plan.Goal>0 && atlas!.Achievements.ContainsKey((uint)plan.Goal) &&
+           (!e.Goals.Contains((uint)plan.Goal) || atlas.UniqueGoals.Contains((uint)plan.Goal) && History(e.Id)))return false;
         if(!plan.Teleport && e.Issuer?.Point.Territory!=client.Territory && !e.Gather && !e.Delivery)return false;
         return true;
     }
@@ -141,17 +142,18 @@ public static partial class World
         double chance=1;
         foreach(var i in e.Materials)
         {
-            int qty=i.Count*copies, held=EligibleStock(i);
+            int qty=i.Count*copies, held=FinalStock(i);
             if(held<0)return null;
             int need=Math.Max(0,qty-held);
             shortage+=need; owned+=Math.Min(qty,held);
-            stored+=Math.Min(need,observedStock.GetValueOrDefault(i.Id));
+            var remote=plan.Storage?Math.Min(need,observedStock.GetValueOrDefault(i.Id)):0;
+            stored+=remote;
             if(i.Hq && balances[i.Id].Hq<qty && !plan.RequireHq)
                 chance=Math.Min(chance,plan.PreserveHq || !plan.PreferHq ? 0 : Math.Clamp(.45+.03*(level-e.Level),.25,.95));
             if(!i.Hq)chance=0;
             if(need==0)continue;
             var f=FormulaFor(i.Id,job,plan.RequireHq && i.Hq);
-            if(e.Trade && (f==null || knownJobs.GetValueOrDefault(f.Job).Level<f.Level) && stored<need && !plan.Buy)
+            if(e.Trade && (f==null || knownJobs.GetValueOrDefault(f.Job).Level<f.Level) && remote<need && !plan.Buy && !plan.Supporting)
                 return null;
             if(f!=null)
             {
@@ -185,6 +187,7 @@ public static partial class World
     private static Estimate[] RankJobs()
     {
         RefreshJobs(true);
+        RefreshStock();
         var candidates=new List<Estimate>();
         var failures=new List<string>();
         foreach(int job in plan.Priority)
@@ -246,11 +249,27 @@ public static partial class World
     private static unsafe bool ChangeJob(Entry e,long now)
     {
         int job=Expedition.JobOf(e);
-        if(job==0 || !(plan.AutoEquip || state.Leveling))return true;
+        if(job==0)return true;
+        bool designated=job<=15 && plan.UpgradeGear && plan.UpgradeSets[job]>0;
+        if(!plan.AutoEquip && !state.Leveling && !designated)return true;
         RefreshJobs();
         int slot=knownJobs.GetValueOrDefault(job).Slot;
         bool improve=plan.BetterSet && job<=15 && lastGear!=job && slot>=0;
         var module=RaptureGearsetModule.Instance();
+        if(designated)
+        {
+            slot=plan.UpgradeSets[job]-1;
+            if(module==null || slot>=module->Entries.Length || !module->IsValidGearset(slot))
+            {Pause("Check the designated upgrade gearset.");return false;}
+            var preferred=module->GetGearset(slot);
+            if(preferred==null || preferred->ClassJob!=job || preferred->Items[0].ItemId==0 ||
+                (preferred->Flags & RaptureGearsetModule.GearsetFlag.MainHandMissing)!=0)
+            {Pause("Designated set does not match the requested crafting job and tool.");return false;}
+            foreach(var part in preferred->Items)
+                if((part.Flags & RaptureGearsetModule.GearsetItemFlag.ItemMissing)!=0)
+                {Pause("Missing item in designated gearset.");return false;}
+            improve=true;
+        }
         if(player.ClassJob.RowId==job && (!improve || module==null || module->CurrentGearsetIndex==slot))
         { changes=0;lastGear=job;return true; }
         if(slot<0 || module==null){Wait("Save a complete "+Expedition.Code(job)+" gearset.");return false;}

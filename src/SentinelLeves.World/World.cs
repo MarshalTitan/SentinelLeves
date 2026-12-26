@@ -1237,7 +1237,7 @@ public static partial class World
             {
                 paused = true;
                 EnsureIndex();
-                if(state.ResumeAfterReload) recoveringAt=Environment.TickCount64+5000;
+                if(state.ResumeAfterReload && !state.NeedsReview) recoveringAt=Environment.TickCount64+5000;
                 message = "Saved queue restored. Check the journal and press Resume.";
             }
             ClearFilter();
@@ -1292,6 +1292,8 @@ public static partial class World
     private static void Pause(string hint)
     {
         paused = true;
+        ClearUpgrade();
+        state.NeedsReview=true;
         recoveringAt=0;
         OrderControl("Pause");
         message = hint;
@@ -1324,7 +1326,15 @@ public static partial class World
 
     private static void End(string hint)
     {
+        ClearUpgrade();
         OrderControl("Cancel");
+        if(state.Active || state.SessionStart>0 && state.EndTime==0)
+        {
+            state.EndTime=Now;
+            long gil=Balance();
+            state.NetAtEnd=gil<0 || state.GilAtStart<0 ? long.MinValue:gil-state.GilAtStart;
+        }
+        if(state.Leveling && hint!="Allowance reserve reached.")state.Armed=false;
         state.Active = (paused = (batch = false));
         phase = "Idle";
         message = hint;
@@ -1376,7 +1386,7 @@ public static partial class World
     {
         bool flag = state.Active || native.Running;
         string text = (paused ? "Paused" : ((!flag) ? "Idle" : ((!native.Running) ? phase : (native.Waiting ? "Waiting" : "Running"))));
-        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && (plan.Items.Count > 0 || plan.AutoLevel && plan.Targets.Any(x=>x>0)) && atlas != null, flag && !paused, paused, flag);
+        return new WorkflowState(text, Item?.Title ?? "Levequests", $"{(native.Running ? native.Phase.ToString() : text)} · {(IsLive ? client.Allowances : 0)} allowances · queue {state.Queue.Count}", state.Active ? state.Done : (native.Running ? native.Completed : 0), state.Active ? ((plan.Limit > 0) ? plan.Limit : ((!plan.Loop && !state.Leveling) ? state.Queue.Count : 0)) : 0, (int)((flag && started > 0) ? Math.Max(0L, (Environment.TickCount64 - started) / 1000) : 0), Remaining(), state.WaitingOrder ? "SentinelWorkshop" : "", "", !flag && IsLive && (plan.Items.Count > 0 || plan.AutoLevel && plan.Targets.Any(x=>x>0)) && atlas != null, flag && !paused, paused, flag);
     }
 
     private static bool Control(string verb)
@@ -1398,7 +1408,10 @@ public static partial class World
         if (verb == "Resume" && paused && (state.Active || native.Running) && (state.BatchId.Length>0 || lease.TryAcquire()))
         {
             NavigationService.Reset();
-            ResetInteraction();
+            if(!batch && !native.Running && !client.DialogueOpen)ResetStep();
+            else ResetInteraction();
+            state.NeedsReview=false;
+            if(state.Active && !Persist()){state.NeedsReview=true;ReleaseLease();return false;}
             paused = false;
             next = 0L;
             travelAt = 0L;
@@ -1416,6 +1429,8 @@ public static partial class World
         plan.Normalize();
         RefreshJobs(true);
         state.Start(atlas.Rows,client.Territory);
+        RefreshStock(true);
+        state.Calendar(Now);
         state.SessionStart=Now;
         state.GilAtStart=Balance();
         if(plan.StopHour>=0)
@@ -1434,7 +1449,8 @@ public static partial class World
         }
         else
         {
-            if(verb=="Ready")state.Queue=ReadyQueue(state.Queue);
+            if(plan.QueueSort!=0)state.Queue=Sorted(state.Queue);
+            if(verb=="Ready" || plan.StockOnly)state.Queue=ReadyQueue(state.Queue);
             else if(plan.ReadyFirst)state.Queue=state.Queue.OrderByDescending(id=>StockReady(atlas.Rows[id])).ToList();
             if(state.Queue.Count==0){message="No eligible stocked entries.";ReleaseLease();return false;}
             state.Active=true;
@@ -1537,6 +1553,7 @@ public static partial class World
             if (suspended)
             {
                 suspended = false;
+                if(!batch && !client.DialogueOpen)ResetStep();
                 arrival = false;
                 travelAt = 0L;
             }
@@ -1669,7 +1686,7 @@ public static partial class World
         {
             return "Unknown allowance cost.";
         }
-        if (client.Allowances - e.Cost < plan.Reserve)
+        if (client.Allowances - e.Cost < state.Reserve)
         {
             return $"Waiting for {e.Cost} allowances above the reserve.";
         }
@@ -1678,7 +1695,7 @@ public static partial class World
 
     private static RunSettings Options(LeveRoute r)
     {
-        return new RunSettings(new LeveRoute[1] { r }, Math.Clamp(settings.Difficulty, 0, Math.Max(0, r.MaxDifficulty)), 1, plan.Reserve, settings.Fly, settings.UseBossMod ? settings.BossPreset : "", (uint)Math.Max(0, settings.OpenerAction), settings.ManualCombat);
+        return new RunSettings(new LeveRoute[1] { r }, Math.Clamp(settings.Difficulty, 0, Math.Max(0, r.MaxDifficulty)), 1, state.Reserve, settings.Fly, settings.UseBossMod ? settings.BossPreset : "", (uint)Math.Max(0, settings.OpenerAction), settings.ManualCombat);
     }
 
     private static void StepQueue(Entry e, long now)
@@ -1783,6 +1800,7 @@ public static partial class World
         string text3 = Blocked(e, flag);
         if (text3 != null)
         {
+            if(!flag && Defer(e,text3))return;
             Wait(text3);
         }
         else

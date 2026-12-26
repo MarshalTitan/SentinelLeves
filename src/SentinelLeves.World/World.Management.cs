@@ -44,6 +44,11 @@ public static partial class World
         {
             long gil=Balance();
             string net=gil>=0 && state.GilAtStart>=0 ? $"{gil-state.GilAtStart:+#,0;-#,0;0} gil":"balance unknown";
+            if(state.EndTime>0)
+            {
+                net=state.NetAtEnd==long.MinValue?"balance unknown":$"{state.NetAtEnd:+#,0;-#,0;0} gil";
+                Label($"Last session · {(state.EndTime-state.SessionStart)/60d:N1} minutes · {state.ItemsSubmitted} items delivered");
+            }
             Label($"{state.AcceptedCount} accepted · {state.Done} verified · {state.Deliveries} deliveries · {state.Spent} allowances · {net} since start");
             if(state.BatchId!="")
             {
@@ -132,6 +137,7 @@ public static partial class World
 
     private static void QueueToolbar()
     {
+        QueuePolicies();
         ImGui.BeginDisabled(!Editing || plan.Items.Count==0);
         if(ImGui.Button("Start Full Automation"))requestedStart="Full";
         Fit("Start Available Leves");
@@ -158,7 +164,13 @@ public static partial class World
     {
         bool changed=ImGui.Checkbox("Allow saved gearset changes",ref plan.AutoEquip);
         changed|=ImGui.Checkbox("Use highest item-level complete saved crafting set",ref plan.BetterSet);
-        Label("Only saved sets are equipped. No item purchases, discards or gearset rewrites.");
+        changed|=ImGui.Checkbox("Automatic Gear Upgrades · designated crafting sets only",ref plan.UpgradeGear);
+        if(plan.UpgradeGear)
+        {
+            Label("Use only unmodified upgrades from the Armoury Chest. After verification update the designated set. Use 0 to exclude a job. No gear purchases or discards.");
+            for(int j=8;j<=15;j++)changed|=Number(Expedition.Code(j)+" upgrade set",ref plan.UpgradeSets[j],100);
+            if(upgradeMessage.Length>0)Label(upgradeMessage);
+        }
         changed|=ImGui.Checkbox("Require HQ delivery where possible",ref plan.RequireHq);
         if(plan.RequireHq)plan.PreserveHq=false;
         changed|=ImGui.Checkbox("Protect HQ stock and deliver NQ only",ref plan.PreserveHq);
@@ -176,7 +188,7 @@ public static partial class World
         changed|=ImGui.Checkbox("Allow leve teleports",ref plan.Teleport);
         changed|=Number("Maximum teleport fare",ref plan.Fare,99999);
         Label("Zero session gil blocks Workshop spending. Leves teleports still require permission and use the fare limit. Enable Leves production in Workshop → Plugins. Workshop permissions also apply.");
-        if(changed){plan.Normalize();review=null;Persist();}
+        if(changed){plan.Normalize();nextRanking=0;review=null;Persist();}
     }
 
     private static void MaterialsPage()

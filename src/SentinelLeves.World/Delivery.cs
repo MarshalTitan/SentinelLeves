@@ -322,6 +322,8 @@ internal static class Delivery
         }
         Ingredient ingredient = e.Required[slot];
         Span<(bool, int)> span = stackalloc(bool, int)[selectedTurnInSlotItemOptions];
+        // Rejected menu entries must never look like stock to Choose().
+        span.Clear();
         for (int i = 0; i < selectedTurnInSlotItemOptions; i++)
         {
             InventoryItem* value = agent->SelectedTurnInSlotItemOptionValues[i].Value;

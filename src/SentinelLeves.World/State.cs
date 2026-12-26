@@ -111,6 +111,9 @@ internal sealed partial class State
         {
             Dictionary<string, Plan> dictionary = (state2.Presets = new Dictionary<string, Plan>());
         }
+        foreach(var pair in state.Presets.ToArray())
+            if(pair.Value==null)state.Presets.Remove(pair.Key); else pair.Value.Normalize();
+        if(!state.Selected.Recurring)state.Armed=false;
         if (state.Current == 0 || state.Queue.Count > 250 || state.Done < 0 || state.Spent < 0)
         {
             state.Active = false;

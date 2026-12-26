@@ -109,11 +109,17 @@ public static partial class World
         edit|=Number("Run for minutes",ref plan.SessionMinutes,10080);
         edit|=Number("Net gil target",ref plan.NetTarget,999999999);
         edit|=Number("Failed alternatives limit",ref plan.FailLimit,20);
-        int stop=plan.StopHour+1;
-        if(Number("Stop hour + 1 (0 off)",ref stop,24)){plan.StopHour=stop-1;edit=true;}
+        bool timed=plan.StopHour>=0;
+        if(ImGui.Checkbox("Stop at local time",ref timed)){plan.StopHour=timed?22:-1;edit=true;}
+        if(timed)edit|=Number("Local hour (0–23)",ref plan.StopHour,23);
+        edit|=ImGui.Checkbox("Pause at reserve until manually resumed",ref plan.PauseAtReserve);
+        if(plan.PauseAtReserve)plan.WaitReserve=false;
+        edit|=ImGui.Checkbox("Prepare one fixed delivery batch while waiting",ref plan.AdvancePrep);
+        Label("Advance preparation requires Wait, a manual queue and a production-enabled start. Leveling waits to confirm the next route.");
         edit|=ImGui.Checkbox("Wait for allowance recovery at reserve",ref plan.WaitReserve);
         edit|=ImGui.Checkbox("Resume interrupted work after login",ref state.ResumeAfterReload);
         edit|=ImGui.Checkbox("Repeat on allowance recovery",ref plan.Recurring);
+        if(plan.WaitReserve)plan.PauseAtReserve=false;
         if(plan.Recurring)
         {
             edit|=Number("Start at",ref plan.StartAt,100);
@@ -161,7 +167,10 @@ public static partial class World
             Label($"{name} · "+(complete?"Complete":left>=0?$"{left} remaining":"Count unavailable"));
             if(ImGui.Button("Open in Goals"))TryOpen("Sentinel.SentinelGoals.Achievement.v1",id);
             Fit("Clear stop condition");if(Editing && ImGui.Button("Clear stop condition")){plan.Goal=0;Persist();return;}
-            var matches=atlas.Rows.Values.Where(e=>e.Goals.Contains(id) && e.Prepared && e.Cost==1)
+            Label(atlas.GoalDescriptions.GetValueOrDefault(id,""));
+            bool unique=atlas.UniqueGoals.Contains(id);
+            var matches=atlas.Rows.Values.Where(e=>e.Goals.Contains(id) && e.Prepared && e.Cost==1 &&
+                (!unique || !History(e.Id) && !plan.Items.Contains(e.Id)))
                 .OrderBy(e=>History(e.Id)).ThenByDescending(StockReady).ThenByDescending(e=>e.Issuer?.Point.Territory==client.Territory).ToArray();
             Label($"{matches.Length} supported candidates. Review the achievement conditions before starting. Verified completion stops new pickups.");
             ImGui.BeginDisabled(!Editing || complete || matches.Length==0);
@@ -169,12 +178,13 @@ public static partial class World
             Fit("Prepare Achievement Route");
             if(ImGui.Button("Prepare Achievement Route"))
             {
-                int count=Math.Min(250-plan.Items.Count,left>0?left:1);
-                if(count>0)Append(string.Join(",",matches.Take(count).Select(x=>x.Id)));
+                int pending=plan.Items.Count(i=>atlas.Rows.TryGetValue(i,out var e)&&e.Goals.Contains(id));
+                int count=Math.Min(250-plan.Items.Count,left>0 && (unique||atlas.CountGoals.Contains(id))?left-pending:1);
+                if(count>0)Append(string.Join(",",unique?matches.Take(count).Select(x=>x.Id):Enumerable.Repeat(matches[0].Id,count)));
             }
             ImGui.EndDisabled();
             if(ImGui.Button("Calculate allowances and materials")){previewRequested=true;tab=6;}
-            ImGui.BeginDisabled(!known || complete || !Editing || plan.Items.Count==0 || plan.Items.Any(i=>!matches.Any(e=>e.Id==i)));
+            ImGui.BeginDisabled(!known || complete || !Editing || plan.Items.Count==0 || plan.Items.Any(i=>!atlas.Rows.TryGetValue(i,out var match) || !match.Goals.Contains(id) || unique && History(i)));
             if(ImGui.Button("Start Achievement Workflow"))requestedStart="Full";
             ImGui.EndDisabled();
             ImGui.Separator();

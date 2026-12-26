@@ -18,6 +18,8 @@ public static partial class World
 
     private static void ResetProduction()
     {
+        ClearUpgrade();
+        reservationsRead=inventoryRead=0;reservesValid=true;
         knownJobs.Clear();balances.Clear();observedStock.Clear();reservedFinal.Clear();
         lastGear=changes=probeIndex=0;
         available=Array.Empty<Estimate>();review=null;
@@ -32,13 +34,14 @@ public static partial class World
         var stock=EligibleStock(i);
         return stock<0 ? -1 : Math.Max(0,stock-reservedFinal.GetValueOrDefault(i.Id));
     }
-    private static IReadOnlyList<Entry> RequiredRows(bool window)
+    private static IReadOnlyList<Entry> RequiredRows(bool window,int windowCap=250)
     {
         var list=new List<Entry>();
         if(atlas==null)return list;
         int remaining=client.Allowances-state.Reserve;
+        if(state.FutureReady)remaining=100-state.Reserve;
         int budget=plan.Spend>0 ? plan.Spend-(state.Active?state.Spent:0) : int.MaxValue;
-        int limit=state.Leveling && state.Active ? 1 : plan.BatchSize;
+        int limit=state.Leveling && state.Active ? 1 : Math.Min(plan.BatchSize,windowCap);
         var taken=new HashSet<ushort>();
         foreach(ushort id in state.Active?state.Queue.Skip(state.Index):plan.Items)
         {
@@ -97,6 +100,7 @@ public static partial class World
                result.Spent<0 || result.Total<0 || result.Done<0 || result.Materials==null)return null;
             if(verb=="Preview" && result.State=="Preview")
             {
+                reservesValid=true;reservationsRead=Environment.TickCount64+2000;
                 reservedFinal.Clear();
                 foreach(var item in result.Reserved)reservedFinal[item.Item]=Math.Max(0,item.Quantity);
                 foreach(var part in result.Materials)
@@ -159,6 +163,8 @@ public static partial class World
         if(state.BatchId.Length==0)return false;
         GiveWay();
         if(now<pollAt)return true;
+        if(state.StopAt>0 && Now>=state.StopAt || plan.SessionMinutes>0 && Now-state.SessionStart>=60L*plan.SessionMinutes)
+        {Pause("Scheduled stop during production. Check the saved Workshop batch.");return true;}
         pollAt=now+850;
         Wait("Reading Workshop order.");
         var reply=BatchCall(retryOrder?"Resume":"Status");
@@ -209,14 +215,28 @@ public static partial class World
         if(e.Materials.Length==0){Pause("No verified item list.");return false;}
         if(now<productionAt)return false;
         productionAt=now+750;
+        if(FreeSlots()<0){Wait("Waiting for all four bags.");return false;}
         balances.Clear();
+        ReadReservations(false);
         var required=Needs(true);
         if(required.Runs==0){Wait("Waiting for a permitted batch above reserve.");return false;}
         if(required.Items.Length==0)return true;
-        if(required.Items.Length>128){Pause("Reduce the production batch to 128 distinct products.");return false;}
+        BatchPlan Smaller()
+        {
+            var window=RequiredRows(true,Math.Max(1,required.Runs/2));
+            return Expedition.Calculate(window,plan,FinalStock,state.HandInsRemaining(e),JournalHas);
+        }
+        while(required.Items.Length>128 && required.Runs>1)required=Smaller();
         if(required.Items.Any(x=>Count(x.Item).Nq<0)){Wait("Reading bags.");return false;}
         var preview=BatchCall("Preview",required.Items);
+        while(required.Runs>1 && preview is { Blocked:true })
+        {
+            required=Smaller();
+            preview=BatchCall("Preview",required.Items);
+        }
         if(preview!=null)review=preview;
+        if(!reservesValid)
+        {GiveWay();Wait("Workshop reservations unavailable. Refresh the production plan.");return false;}
         bool need=required.Items.Any(d=>FinalStock(RequiredItem(d.Item))<d.Quantity);
         if(!need)
         {
@@ -224,8 +244,9 @@ public static partial class World
             if(state.PrepareOnly){End("Preparation complete. All products in this batch are carried.");return false;}
             return true;
         }
-        if(!state.Full && !plan.AutoWorkshop)
+        if(plan.StockOnly || !state.Full && !plan.AutoWorkshop)
         {
+            if(Defer(e,"missing products"))return false;
             GiveWay();
             state.WaitingOrder=true;
             var demand=required.Items.First(x=>FinalStock(RequiredItem(x.Item))<x.Quantity);
@@ -236,7 +257,7 @@ public static partial class World
         {GiveWay(); Wait("Enable Workshop 0.3.0.0 or later and allow Leves orders under Plugins.");return false;}
         if(preview.Blocked)
         {
-            if(!FindAlternative(e,preview,preview.Message))Pause("Workshop · "+preview.Message);
+            if(!Defer(e,preview.Message) && !FindAlternative(e,preview,preview.Message))Pause("Workshop · "+preview.Message);
             return false;
         }
         if(FreeSlots()<2){Pause("Free at least two inventory slots for production and rewards.");return false;}
@@ -253,7 +274,7 @@ public static partial class World
         if(reply.State=="Blocked")
         {
             EndOrder("Blocked");
-            if(!FindAlternative(e,reply,reply.Message))Pause(reply.Message);
+            if(!Defer(e,reply.Message) && !FindAlternative(e,reply,reply.Message))Pause(reply.Message);
             return false;
         }
         state.OrderMessage=reply.Message;state.OrderState=reply.State;
@@ -267,7 +288,7 @@ public static partial class World
     {
         state.Calendar(Now);
         state.CompletedDay++;state.CompletedWeek++;
-        state.Runs++;state.Failed=0;state.Excluded.Clear();
+        state.Runs++;state.Failed=state.Deferred=0;state.FutureReady=false;state.Excluded.Clear();
         if(!state.Leveling || state.BaseXp<0)return;
         RefreshJobs(true);
         var xp=JobXp(state.Job);
@@ -281,6 +302,7 @@ public static partial class World
     private static void IdleTick(long now)
     {
         if(!IsLive || atlas==null || !client.Available)return;
+        if((plan.Recurring || state.Active) && now>=calendarAt)state.Calendar(Now);
         if(previewRequested)
         {
             previewRequested=false;
@@ -299,7 +321,7 @@ public static partial class World
         if(plan.Recurring && state.Armed && client.Allowances>=plan.StartAt && Now-state.LastStart>300)
         {
             state.LastStart=Now;
-            if(!Persist() || !Control("Start"))state.Armed=false;
+            if(!Persist() || !Control("Start")){state.Armed=false;Persist();}
         }
     }
 
@@ -326,10 +348,20 @@ public static partial class World
             if(client.Allowances-e.Cost<state.Reserve)
             {
                 GiveWay();
+                if(plan.PauseAtReserve && !state.Armed){Pause("Allowance reserve reached.");return true;}
+                if(plan.WaitReserve && !state.Armed && plan.AdvancePrep && !state.Leveling && !state.PrepareOnly &&
+                   e.Delivery && (state.Full || plan.AutoWorkshop) && !state.FutureReady && plan.Goal==0 && plan.Level==0 &&
+                   client.Overworld && !client.InCombat && !client.DialogueOpen && UnlockReady(e))
+                {
+                    state.FutureReady=true;
+                    if(!Prepare(e,now) && state.BatchId.Length==0)state.FutureReady=false;
+                    if(state.BatchId.Length!=0 || paused)return true;
+                }
                 if(plan.WaitReserve && !state.Armed)Wait("Allowance reserve reached. Waiting for replenishment.");
                 else End("Allowance reserve reached.");
                 return true;
             }
+            state.FutureReady=false;
             if(!plan.WithinBudget(state.Spent,e.Cost) || !GoalReady(plan.Goal) || Complete(plan.Goal))
             {
                 if(!plan.WithinBudget(state.Spent,e.Cost) || Complete(plan.Goal))End("Allowance or achievement target reached.");
@@ -345,7 +377,7 @@ public static partial class World
         if(!accepted && !UnlockReady(e) && Expedition.JobOf(e)!=0)
         {
             RefreshJobs(true);
-            if(!UnlockReady(e)){Wait($"Check the job level and unlocks for {e.Title}.");return true;}
+            if(!UnlockReady(e)){if(Defer(e,"check unlocks"))return true;Wait($"Check the job level and unlocks for {e.Title}.");return true;}
         }
         if(!accepted && (!client.Overworld || client.InCombat))return false;
         if(!accepted && !opening)
@@ -356,7 +388,15 @@ public static partial class World
             RefreshJobs();
             if(plan.Level>0 && StopLevel(e)>=plan.Level){End("Level target reached.");return true;}
         }
-        if(!prepared && !arrival && !opening && !Prepare(e,now))return true;
+        if(!prepared && !arrival && !opening)
+        {
+            int job=Expedition.JobOf(e);
+            if(job is >=8 and <=15 && plan.UpgradeGear && plan.UpgradeSets[job]>0 && !state.PrepareOnly && !client.DialogueOpen)
+            {
+                if(!ChangeJob(e,now) || !lease.TryAcquire() || !UpgradeEquipment(job))return true;
+            }
+            if(!Prepare(e,now))return true;
+        }
         if(state.PrepareOnly){End("No production needed.");return true;}
         if(!prepared && !opening && !arrival && !ChangeJob(e,now))return true;
         return false;

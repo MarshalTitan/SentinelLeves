@@ -7,6 +7,9 @@ namespace SentinelLeves;
 // Version-tolerant extension of the existing JSON queue. All permissions are off on migration.
 internal sealed partial class Plan
 {
+    public bool UpgradeGear, StockOnly, PauseAtReserve, AdvancePrep;
+    public int[] UpgradeSets=new int[19];
+    public int QueueSort;
     public bool RequireHq, PreserveHq, Gather, Hunt, Storage, Buy, AutoEquip, BetterSet, Supporting;
     public bool StopAccepted, Recurring, WaitReserve, AutoLevel, ReadyFirst, Defer, PrepareAll;
     public int BatchSize = 10, MaxGil, MinGil, SessionMinutes, Daily, Weekly, NetTarget, StopHour = -1;
@@ -16,6 +19,7 @@ internal sealed partial class Plan
 
     private void CopyExtra(Plan copy)
     {
+        copy.UpgradeSets=(int[])UpgradeSets.Clone();
         copy.Targets = (int[])Targets.Clone();
         copy.Priority = (int[])Priority.Clone();
         copy.Weights = (int[])Weights.Clone();
@@ -23,6 +27,9 @@ internal sealed partial class Plan
 
     private void NormalizeExtra()
     {
+        if(UpgradeSets?.Length!=19){UpgradeGear=false;UpgradeSets=new int[19];}
+        for(int i=0;i<19;i++)if(UpgradeSets[i] is <0 or >100)UpgradeSets[i]=0;
+        QueueSort=Math.Clamp(QueueSort,0,6);
         if (Targets?.Length != 11) Targets = new int[11];
         for (int i=0;i<11;i++) Targets[i]=Math.Clamp(Targets[i],0,255);
         if (Priority?.Length != 11 || Priority.Any(i=>i<8||i>18) || Priority.Distinct().Count()!=11)
@@ -51,6 +58,9 @@ internal sealed partial class State
 {
     public HashSet<ushort> Stars = new();
     public Dictionary<ushort,Sample> Observed=new();
+    public bool NeedsReview, FutureReady;
+    public int Deferred;
+    public long NetAtEnd, EndTime;
     public bool Tracker, Locked, Leveling, PrepareOnly, Full, Armed, ResumeAfterReload;
     public long SessionStart, StopAt, GilAtStart=-1, SpentGil, Day, Week, LastStart;
     public int CompletedDay, CompletedWeek, Failed, Job, Target, OrderSpend, Runs;
@@ -64,6 +74,7 @@ internal sealed partial class State
     public long BaseXp=-1;
     public void ResetSession()
     {
+        Deferred=0;NeedsReview=FutureReady=false;NetAtEnd=EndTime=0;
         Leveling=PrepareOnly=Full=false;
         Job=Target=OrderDone=OrderTotal=OrderSpend=Failed=Runs=0;
         SpentGil=0;

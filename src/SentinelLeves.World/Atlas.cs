@@ -17,6 +17,10 @@ internal sealed class Atlas
 
     public Dictionary<uint, string> Achievements { get; } = new Dictionary<uint, string>();
 
+    public Dictionary<uint, string> GoalDescriptions { get; } = new();
+    public HashSet<uint> UniqueGoals { get; } = new();
+    public HashSet<uint> CountGoals { get; } = new();
+
     public Dictionary<uint, Vector3> Crystals { get; } = new Dictionary<uint, Vector3>();
 
     public Dictionary<uint, string> ZoneNames { get; } = new Dictionary<uint, string>();
@@ -37,6 +41,47 @@ internal sealed class Atlas
             11u => "Hunt marked targets",
             _ => "Battle objective",
         };
+    }
+
+    // Achievement.Type 1 uses a cumulative counter. Match the counter key and
+    // category together, independently of translated names or requirement text.
+    // Legacy category 57 contains retired camp and faction rules and must never
+    // be routed as ordinary regional or Grand Company levequests.
+    internal static (uint First, uint Last, bool Unique) GoalAssignments(uint category, uint key) =>
+        (category, key) switch
+        {
+            (20, 13) => (1, 15, false), // gil earned, not a completion count
+            (36, 18) => (1, 1, false), // regional battlecraft
+            (36, 19) => (5, 12, false), // local tradecraft
+            (36, 179) => (2, 4, false), // fieldcraft including Fisher
+            (36, 180) => (1, 1, true),
+            (36, >= 181 and <= 188) => (key-176, key-176, true), // CRP through CUL
+            (36, >= 189 and <= 191) => (key-187, key-187, true), // MIN, BTN, FSH
+            (>= 51 and <= 53, _) when key == category+90 => (category-38, category-38, false),
+            (>= 51 and <= 53, _) when key == category+187 => (category-38, category-38, true),
+            _ => default
+        };
+
+    private Dictionary<uint, uint[]> IndexGoals(ExcelSheet<Achievement> sheet)
+    {
+        var assignments = new Dictionary<uint, List<uint>>();
+        foreach (var goal in sheet)
+        {
+            if (goal.Type != 1 || goal.RowId == 0 || goal.Name.IsEmpty || goal.Data[0].RowId == 0) continue;
+            uint category = goal.AchievementCategory.RowId;
+            var (first, last, unique) = GoalAssignments(category, goal.Key.RowId);
+            if (first == 0) continue;
+            Achievements[goal.RowId] = goal.Name.ExtractText();
+            GoalDescriptions[goal.RowId] = goal.Description.ExtractText();
+            if (unique) UniqueGoals.Add(goal.RowId);
+            else if (category != 20) CountGoals.Add(goal.RowId);
+            for (uint id = first; id <= last; ++id)
+            {
+                if (!assignments.TryGetValue(id, out var ids)) assignments[id] = ids = new List<uint>();
+                ids.Add(goal.RowId);
+            }
+        }
+        return assignments.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
     }
 
     public Atlas(GameData game, Language lang, LeveRoute[] native)
@@ -116,33 +161,7 @@ internal sealed class Atlas
                 }
             }
         }
-        Dictionary<uint, List<uint>> dictionary3 = new Dictionary<uint, List<uint>>();
-        ExcelSheet<Achievement> excelSheet9 = game.GetExcelSheet<Achievement>(lang);
-        string[] array2 = new string[16]
-        {
-            "", "battlecraft", "miner", "botanist", "fisher", "carpenter", "blacksmith", "armorer", "goldsmith", "leatherworker",
-            "weaver", "alchemist", "culinarian", "maelstrom", "twin adder", "immortal flames"
-        };
-        foreach (Achievement item4 in game.GetExcelSheet<Achievement>(Language.English))
-        {
-            string text = item4.Description.ExtractText().ToLowerInvariant();
-            if ((!text.Contains("levequest") && !text.Contains(" leves")) || !excelSheet9.TryGetRow(item4.RowId, out var row3))
-            {
-                continue;
-            }
-            Achievements[item4.RowId] = row3.Name.ExtractText();
-            for (uint num3 = 1u; num3 < array2.Length; num3++)
-            {
-                if (text.Contains(array2[num3]) || (num3 >= 2 && num3 <= 4 && text.Contains("fieldcraft")) || (num3 >= 5 && num3 <= 12 && text.Contains("tradecraft")) || (num3 >= 13 && text.Contains("company leve")) || text.Contains("gil from levequests"))
-                {
-                    if (!dictionary3.TryGetValue(num3, out var value))
-                    {
-                        value = (dictionary3[num3] = new List<uint>());
-                    }
-                    value.Add(item4.RowId);
-                }
-            }
-        }
+        var goalsByAssignment = IndexGoals(game.GetExcelSheet<Achievement>(lang));
         foreach (Leve item5 in excelSheet)
         {
             uint rowId = item5.RowId;
@@ -359,7 +378,7 @@ internal sealed class Atlas
                 string text6 = text5;
                 string text7 = item5.PlaceNameIssued.Value.Name.ExtractText();
                 string search = $"{num4} {text2} {text4} {text6} {text7} {place} {place2} {text3} {item5.PlaceNameStartZone.Value.Name.ExtractText()}";
-                Rows.Add(num4, new Entry(num4, text2, item5.Description.ExtractText(), item5.ClassJobLevel, rowId3, text4, text6, text7, place, place2, routePoint, item5.ExpReward, item5.GilReward, item5.AllowanceCost, num5, string.Join(", ", hashSet2), list3.ToArray(), text3, list2.ToArray(), rank, value4, search, (uint)Math.Max(0, item5.LeveAssignmentType.Value.Icon), dictionary3.GetValueOrDefault(rowId3, new List<uint>()).ToArray())
+                Rows.Add(num4, new Entry(num4, text2, item5.Description.ExtractText(), item5.ClassJobLevel, rowId3, text4, text6, text7, place, place2, routePoint, item5.ExpReward, item5.GilReward, item5.AllowanceCost, num5, string.Join(", ", hashSet2), list3.ToArray(), text3, list2.ToArray(), rank, value4, search, (uint)Math.Max(0, item5.LeveAssignmentType.Value.Icon), goalsByAssignment.GetValueOrDefault(rowId3) ?? Array.Empty<uint>())
                 {
                     MarkedEnemies = marked,
                     FieldRoute = fieldRoute,
