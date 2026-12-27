@@ -79,6 +79,14 @@ for (int balance = 0; balance < 100; balance++)
 Check(RouteLedger.Rate(100, 10) == 10 && RouteLedger.Rate(100, 0.5) == 200, "rates");
 Check(RouteLedger.Rate(0, 10) == null && RouteLedger.Rate(1, 0) == null, "variable reward or time");
 GilOffer[] shops = { new(1, 90, 3), new(1, 50, 1), new(2, 3, 12), new(1, 5, 0) };
+Check(RouteLedger.MaterialMode(0,0)==0 && RouteLedger.MaterialMode(1,0)==5 &&
+    RouteLedger.MaterialMode(3,0)==4 && RouteLedger.MaterialMode(0,2)==2,"acquisition handoff");
+Check(!RouteLedger.MayBuy(true,500,4,2) && !RouteLedger.MayBuy(true,500,0,6) &&
+    !RouteLedger.MayBuy(false,500,1,2) && !RouteLedger.MayBuy(true,0,0,2) &&
+    RouteLedger.MayBuy(true,500,0,0),"stricter permission wins");
+Check(RouteLedger.VendorEstimate(6,4,1,shops)==90m &&
+    RouteLedger.VendorEstimate(6,7,1,shops)==0m &&
+    RouteLedger.VendorEstimate(6,-1,1,shops)==null,"only unreserved missing units");
 Check(RouteLedger.Price(4, -1, 0, shops) == 180m, "whole vendor bundles");
 Check(RouteLedger.Price(1, -1, -1, shops) == 50m, "small order alternate vendor");
 Check(RouteLedger.Price(10, 0, 25, shops) == 0m, "explicit zero");

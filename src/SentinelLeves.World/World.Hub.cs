@@ -127,6 +127,8 @@ public static partial class World
             missing>0 ? $"Workshop can review {missing} missing products." :
             target>progress.Level ? $"Plan {Expedition.Code(job)} to level {target}." : "Browse worldwide leves.";
         var result=JsonSerializer.Serialize(new{
+            Acquisition=acquisitionModes[RouteLedger.MaterialMode(plan.Mode,plan.Acquisition)],
+            RemainingGil=Math.Max(0,plan.MaxGil-state.SpentGil),state.OrderMessage,state.OrderSpend,
             state.Active,Paused=paused,Owner=state.BatchId.Length>0?"SentinelWorkshop":"SentinelLeves",
             Title=Item?.Title??"Levequests",Step=phase,Status=message,Code=WorkflowCode(),Diagnostic=RouteDiagnostic(),Retries=retry,
             Job=Expedition.Code(job),Level=progress.Level,Target=target,Xp=progress.Xp,RemainingXp=ToTarget(job,target),

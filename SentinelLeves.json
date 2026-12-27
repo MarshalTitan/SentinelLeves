@@ -2,7 +2,7 @@
   "Author": "MTitan",
   "Name": "Sentinel Leves",
   "Punchline": "Plan worldwide leves, prepare Workshop batches and level crafting or gathering jobs.",
-  "Description": "Open /sentinelleves or Sentinel Hub. Review the queue, allowances, materials and acquisition permissions before Start Full Automation. Job Leveling manages selected targets. Supported routes need supervised testing. Partial routes need player help. Movement requires MappingTheRealm 2.0+ from Puni.sh.",
+  "Description": "Open /sentinelleves or Sentinel Hub. Review the queue, allowances, materials and acquisition permissions before Start Full Automation. Job Leveling requests one useful batch at a time. Review acquisition modes, ingredient vendors and limits in Materials. Automated gil shopping requires separate permission in Workshop. Supported routes need supervised testing. Partial routes need player help. Movement requires MappingTheRealm 2.0+ from Puni.sh.",
   "InternalName": "SentinelLeves",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",

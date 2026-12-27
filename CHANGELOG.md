@@ -1,4 +1,11 @@
-# Sentinel Leves 0.3.0.0
+# Sentinel Leves 0.3.1.0
+
+- Select a Workshop acquisition strategy in Materials, including through Hub. Self-Sufficient overrides purchase permissions. Automatic shopping also requires the current Workshop character’s explicit approval and budget.
+- Review missing ingredient prices, bundle quantities and vendor locations in Exchange. Leveling estimates now consolidate shared ingredients and preserve protected stock.
+- Recheck job level, target and allowance budget before handing off the next leveling batch and before accepting a new leve. Preserve existing receipt and quality checks.
+- Synchronize appearance through SentinelCore 0.11.0.1. Native interactions, movement and real purchases require supervised game validation.
+
+## Sentinel Leves 0.3.0.0
 
 - Set targets for eight crafters and three gatherers. Compare eligible routes and recalculate after verified rewards or levels gained in Workshop.
 - Queue repeated deliveries, review HQ and NQ stock and prepare supported products with Workshop 0.3.0.1. Enable batch access in Workshop first.

@@ -13,7 +13,7 @@ internal sealed partial class Plan
     public bool RequireHq, PreserveHq, Gather, Hunt, Storage, Buy, AutoEquip, BetterSet, Supporting;
     public bool StopAccepted, Recurring, WaitReserve, AutoLevel, ReadyFirst, Defer, PrepareAll;
     public int BatchSize = 10, MaxGil, MinGil, SessionMinutes, Daily, Weekly, NetTarget, StopHour = -1;
-    public int Mode, OrderMode, StartAt = 90, EndAt = 20, FailLimit = 3;
+    public int Acquisition, Mode, OrderMode, StartAt = 90, EndAt = 20, FailLimit = 3;
     public int[] Targets = new int[11], Priority = Enumerable.Range(8,11).ToArray();
     public int[] Weights = [40,20,20,10,10];
 
@@ -44,6 +44,7 @@ internal sealed partial class Plan
         for (int i=0;i<5;i++) Weights[i]=Math.Clamp(Weights[i],0,100);
         BatchSize=Math.Clamp(BatchSize,1,250);
         Mode=Math.Clamp(Mode,0,7);
+        if(Acquisition is <0 or >7)Acquisition=0;
         OrderMode=Math.Clamp(OrderMode,0,6);
         MaxGil=Math.Clamp(MaxGil,0,999999999);
         MinGil=Math.Clamp(MinGil,0,999999999);

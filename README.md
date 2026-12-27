@@ -1,16 +1,22 @@
 # Sentinel Leves
 
-Sentinel Leves 0.3.0.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+Sentinel Leves 0.3.1.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
 
 ## Start a delivery queue
 
-1. Install or update through [the MarshalTitan Dalamud feed](https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json). For production use Workshop 0.3.0.1 or later. In **Workshop → Plugins** enable **Allow Leves batches after local orders finish**. Configure sources, inn travel, gearsets, material reserves and HQ rules in Workshop. First use a small supervised batch.
+1. Install or update through [the MarshalTitan Dalamud feed](https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json). For production use Workshop 0.4.0.0 or later. In **Workshop → Plugins** enable **Allow Leves batches after local orders finish**. Configure sources, inn travel, gearsets, material reserves and HQ rules in Workshop. First use a small supervised batch.
 2. Open **Sentinel Hub → Leves** or `/sentinelleves`. Choose **Browser**, select a delivery and set **Repetitions** to 50 for a 50-entry run. Review **Queue**, **Limits & presets** and **Allowances**. Each entry is one acceptance. **Include every extra hand-in** changes product demand per entry. The live journal can cover the first acceptance only.
 3. In **Materials → Acquisition, HQ, jobs and spending**, configure saved gearset changes, storage, gathering and permitted purchases. Enable travel if needed. Leves paid teleports remain controlled by their toggle and fare limit. A positive session gil ceiling also applies to travel and linked orders combined. Zero blocks paid Workshop actions. Choose **Group consecutive delivery products** to prepare more than one entry together. The default batch limit is ten. Increase it to 50 to request all 50 together if your stock, bag space and allowance budget permit.
 4. **Recalculate Requirements** previews the current plan. **Start Available Leves** uses carried stock. **Prepare Entire Queue** attempts one permitted delivery batch without accepting a new leve. If space, the journal, limits or the next objective restrict that batch, check the remaining rows. **Start Full Automation** works through successive supported batches. It still requires every separate acquisition permission.
 5. The floating **Tracker** and Hub show progress. Pause between actions. **Stop** ends the queue. To reconcile an interrupted submission, check Workshop and use **Cancel this production order**. An unavailable receipt never authorizes a second order. After a reload, verify the journal and bags before resuming. Automatic recovery is off by default and does not override a deliberate pause, uncertain hand-in or pending reward.
 
 Example from the delivery tests. Twenty acceptances of a three-item, three-hand-in delivery need 180 items. With 72 eligible carried, eight entries are ready and 108 items remain. The queue needs 20 allowances before journal credit, even with 60 hand-ins.
+
+## Ingredient sourcing
+
+In **Materials**, choose a Workshop acquisition strategy. Automatic follows the leveling optimization for Cheapest or Fastest. Either Self-Sufficient selection prevents material purchases. Review the missing inputs and select **Refresh Exchange costs** to compare complete gil bundles across up to 32 lines. Find vendors opens Exchange without traveling or spending. Estimates are advisory and do not bypass item, location, balance or authorization checks.
+
+For automatic fixed-shop gil purchases, allow configured vendors and a positive session budget in Leves. Separately authorize material purchases, travel and limits in **Workshop → Material vendors**. The stricter limits apply. Keep both plugins and Exchange current. Unsupported counters, manually reviewed items, blocked travel and unresolved purchase receipts can require intervention.
 
 ## Job Leveling
 
@@ -56,7 +62,7 @@ The original v0.2.0.0 tag is preserved. Its packaging commit did not contain the
 
 ## Worldwide coverage
 
-[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.3.0.0)
+[Per-leve coverage matrix](coverage.csv) · [Installation package and release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.3.1.0)
 
 | Leve type | Named entries | Implemented, awaiting live testing | Partial |
 | --- | ---: | ---: | ---: |

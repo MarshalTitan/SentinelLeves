@@ -89,7 +89,8 @@ public static partial class World
             var json=JsonSerializer.Serialize(new {
                 Action=verb, Id=key, Character=owner, Items=items??state.Requested,
                 plan.Teleport,plan.Fare,plan.RequireHq,plan.PreferHq,plan.PreserveHq,plan.Gather,plan.Storage,plan.Hunt,
-                Buy=plan.Buy && budget>0 && plan.Mode!=4, MaxGil=budget, plan.MinGil,
+                Acquisition=RouteLedger.MaterialMode(plan.Mode,plan.Acquisition),
+                Buy=RouteLedger.MayBuy(plan.Buy,budget,plan.Mode,plan.Acquisition), MaxGil=budget, plan.MinGil,
                 Job=state.Active && state.Leveling ? state.Job:0, Target=state.Active && state.Leveling ? state.Target:0
             });
             string raw=gate.InvokeFunc(json);
@@ -204,6 +205,8 @@ public static partial class World
             {
                 if(knownJobs.GetValueOrDefault(state.Job).Level>=state.Target)
                 {PickNext(false);return true;}
+                if(client.Allowances-e.Cost<state.Reserve || !plan.WithinBudget(state.Spent,e.Cost))
+                {End("Allowance limit reached after production. Products kept in bags.");return true;}
                 if(state.PickedLevel!=knownJobs.GetValueOrDefault(state.Job).Level)
                 {PickNext(false);return true;}
             }
@@ -269,11 +272,19 @@ public static partial class World
             return false;
         }
         if(preview==null || preview.State=="Unknown")
-        {GiveWay(); Wait("Enable Workshop 0.3.0.1 or later and allow Leves orders under Plugins.");return false;}
+        {GiveWay(); Wait("Enable Workshop 0.4.0.0 or later and allow Leves orders under Plugins.");return false;}
         if(preview.Blocked)
         {
             if(!Defer(e,preview.Message) && !FindAlternative(e,preview,preview.Message))Pause("Workshop · "+preview.Message);
             return false;
+        }
+        if(state.Leveling && !state.Seen && !JournalHas(e.Id))
+        {
+            RefreshJobs(true);
+            int current=knownJobs.GetValueOrDefault(state.Job).Level;
+            if(current>=state.Target || state.PickedLevel!=current){PickNext(false);return false;}
+            if(client.Allowances-e.Cost<state.Reserve || !plan.WithinBudget(state.Spent,e.Cost))
+            {End("Allowance limit reached before production.");return false;}
         }
         if(FreeSlots()<2){Pause("Free at least two inventory slots for production and rewards.");return false;}
         if(client.InCombat || client.DialogueOpen){Wait("Close unrelated windows and leave combat before production.");return false;}

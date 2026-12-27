@@ -140,6 +140,7 @@ public static partial class World
         int copies=plan.AllDeliveries ? 1+e.Repeats : 1;
         int owned=0,shortage=0,crafts=0,stored=0,materials=0,priced=0;
         double chance=1;
+        var ingredients=new Dictionary<uint,int>();
         foreach(var i in e.Materials)
         {
             int qty=i.Count*copies, held=FinalStock(i);
@@ -162,11 +163,32 @@ public static partial class World
                 foreach(var part in f.Parts)
                 {
                     if(!balances.TryGetValue(part.Id,out var bag))balances[part.Id]=bag=Count(part.Id);
-                    materials+=Math.Max(0,part.Amount*actions-bag.Hq-bag.Nq);
+                    int used=ingredients.GetValueOrDefault(part.Id);
+                    int heldNow=Math.Max(0,bag.Nq+(plan.PreserveHq?0:bag.Hq)-reservedFinal.GetValueOrDefault(part.Id));
+                    int required=part.Amount*actions;
+                    materials+=Math.Max(0,required-Math.Max(0,heldNow-used));
+                    ingredients[part.Id]=used+required;
                 }
             }
-            if(prices.TryGetValue(i.Id,out var quote) && quote.Estimate>0 && Environment.TickCount64-quote.CheckedAt<=60000)
-                priced+= (int)Math.Min(10000000L,need*(long)quote.Estimate);
+            if(f==null && prices.TryGetValue(i.Id,out var quote) && quote.Estimate>0 && Environment.TickCount64-quote.CheckedAt<=60000)
+                priced+=(int)Math.Min(10000000L,need*(long)quote.Estimate);
+        }
+        if(RouteLedger.MayBuy(plan.Buy,plan.MaxGil,plan.Mode,plan.Acquisition))
+        {
+            foreach(var (id,quantity) in ingredients)
+            {
+                if(id<=19)continue;
+                long now=Environment.TickCount64;
+                if((!prices.TryGetValue(id,out var q) || now-q.CheckedAt>60000) && quoteBudget>0)
+                {
+                    quoteBudget--;CheckPrices(id);q=prices.GetValueOrDefault(id);
+                }
+                var carried=balances[id];
+                if(q!=null && now-q.CheckedAt<=60000 &&
+                    RouteLedger.VendorEstimate(quantity,carried.Nq+(plan.PreserveHq?0:carried.Hq),
+                        reservedFinal.GetValueOrDefault(id),q.Offers) is {} known)
+                    priced=(int)Math.Min(1000000000m,priced+known);
+            }
         }
         int zones=(e.Issuer!.Point.Territory==client.Territory?0:1)+(e.Issuer.Point.Territory==e.Destination!.Point.Territory?0:1);
         int cost=(plan.Teleport ? zones*plan.Fare : 0)+(plan.Buy ? priced : 0);
@@ -184,8 +206,10 @@ public static partial class World
             $"{Expedition.Modes[plan.Mode]} · ~{reward:N0} XP · ~{60d*reward/seconds:N0} XP/min · {owned} held · {shortage} short · {crafts} final crafts · {zones} zone changes");
     }
 
+    private static int quoteBudget;
     private static Estimate[] RankJobs()
     {
+        quoteBudget=8;
         RefreshJobs(true);
         RefreshStock();
         var candidates=new List<Estimate>();

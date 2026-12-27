@@ -16,6 +16,8 @@ public static partial class World
     private static bool starsOnly;
     private static string goalQuery="";
     private static string[]? recipients;
+    private static readonly string[] acquisitionModes={"Automatic","Gather First","Purchase First","Craft First",
+        "Lowest Cost","Fastest Completion","Self-Sufficient","Custom"};
     private static readonly string[] stockFilters={"All stock","Ready to deliver","Missing products","Craftable from carried ingredients","Triple deliveries","Fisher","Six hand-ins"};
     private static readonly string[] sections={"Browser","Queue","Limits & presets","Coverage","Efficiency","Job Leveling","Materials","Allowances","Goals","History","Tracker"};
     private static readonly string[] presets={"Maximum gil","Maximum experience","Achievement farming","Allowance overflow","Crafting leveling","Gathering leveling","Fishing deliveries","Ready to deliver","Owned materials","No gil spending","Full production","Custom queue"};
@@ -180,7 +182,11 @@ public static partial class World
         changed|=ImGui.Checkbox("Retrieve eligible storage",ref plan.Storage);
         changed|=ImGui.Checkbox("Gather missing ingredients",ref plan.Gather);
         changed|=ImGui.Checkbox("Permit configured monster farming",ref plan.Hunt);
+        changed|=ImGui.Combo("Workshop acquisition",ref plan.Acquisition,acquisitionModes,acquisitionModes.Length);
         changed|=ImGui.Checkbox("Permit configured vendors",ref plan.Buy);
+        int mode=RouteLedger.MaterialMode(plan.Mode,plan.Acquisition);
+        Label($"Linked orders use {acquisitionModes[mode]}. Workshop → Material vendors controls automatic NPC spending.");
+        if(mode==6)Label("Self-Sufficient blocks purchases even when vendors are enabled.");
         changed|=ImGui.Checkbox("Group consecutive delivery products",ref plan.PrepareAll);
         changed|=Number("Maximum batch runs",ref plan.BatchSize,250);
         changed|=Number("Maximum session gil",ref plan.MaxGil,999999999);
@@ -206,17 +212,27 @@ public static partial class World
         if(ImGui.Button("Gather Missing Materials")){plan.Gather=true;requestedStart="Prepare";}
         if(ImGui.Button("Retrieve From Storage")){plan.Storage=true;requestedStart="Prepare";}
         Fit("Purchase Missing Materials");
-        ImGui.BeginDisabled(!plan.Buy || plan.MaxGil<=0);
+        ImGui.BeginDisabled(!RouteLedger.MayBuy(plan.Buy,plan.MaxGil,plan.Mode,plan.Acquisition));
         if(ImGui.Button("Purchase Missing Materials"))requestedStart="Prepare";
         ImGui.EndDisabled();ImGui.EndDisabled();ImGui.EndDisabled();
         Label("These actions start preparation with the selected permissions. Check observed storage before gathering.");
         if(review is {} r)
         {
+            if(ImGui.SmallButton("Refresh Exchange costs"))
+                foreach(var part in r.Materials.Where(p=>p.Short>0).Take(32))CheckPrices(part.Item);
+            Label("Gil estimates use verified bundle sizes where available. Price lookup never purchases or travels.");
             Label(r.Message);
             Label($"Workshop estimate · {r.Crafts} crafts · {r.Seconds/60d:0.#} min · "+(r.Cost>=0?$"{r.Cost:N0} gil":"cost unknown"));
             if(ImGui.CollapsingHeader("Workshop inputs and reservations"))
                 foreach(var part in r.Materials)
+                {
                     Label($"{NameOf(part.Item)} · {part.Required} required · {part.Held} held · {(part.Stored<0?"?":part.Stored)} last seen · {part.Reserved} reserved · {part.Short} missing · {part.Route}");
+                    if(part.Short<=0)continue;
+                    if(prices.TryGetValue(part.Item,out var row) && Environment.TickCount64-row.CheckedAt<=60000 &&
+                        RouteLedger.VendorEstimate(part.Short,0,0,row.Offers) is {} total)
+                        Label($"Estimated NPC cost · {total:N0} gil before travel");
+                    if(ImGui.SmallButton("Find vendors##missing"+part.Item))TryOpen(Production.VendorSearch,part.Item);
+                }
         }
         foreach(var demand in n.Items)
         {
@@ -266,7 +282,12 @@ public static partial class World
                 left[part.Id]=Math.Max(0,held-need);
                 if(ImGui.TreeNode($"{NameOf(part.Id)} · {Math.Min(need,held)}/{need}##mat{part.Id}"))
                 {
-                    try{Tree(part.Id,need-held,job,parents,left);}finally{ImGui.TreePop();}
+                    try
+                    {
+                        if(ImGui.SmallButton("Find vendors"))TryOpen(Production.VendorSearch,part.Id);
+                        Tree(part.Id,need-held,job,parents,left);
+                    }
+                    finally{ImGui.TreePop();}
                 }
             }
         }finally{parents.Remove(item);}

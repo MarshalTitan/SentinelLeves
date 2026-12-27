@@ -41,6 +41,21 @@ internal sealed record GilOffer(uint Currency, int Cost, int Yield);
 internal sealed class RouteLedger
 {
     internal const int Capacity = 1000;
+
+    // Keep the optimization of the leve route distinct from the acquisition
+    // strategy of each linked Workshop order. A no-spending choice wins.
+    internal static int MaterialMode(int objective,int selected) =>
+        objective==4 || selected==6 ? 6 :
+        selected is >=1 and <=7 ? selected :
+        objective switch { 1=>5, 3=>4, _=>0 };
+    internal static bool MayBuy(bool approved,int budget,int objective,int selected) =>
+        approved && budget>0 && MaterialMode(objective,selected)!=6;
+
+    internal static decimal? VendorEstimate(int needed,int held,int reserve,IEnumerable<GilOffer> offers)
+    {
+        if(needed<0 || held<0 || reserve<0)return null;
+        return Price(Math.Max(0,needed-Math.Max(0,held-reserve)),-1,-1,offers);
+    }
     public int Schema { get; set; } = 1;
     public List<RouteSample> History { get; set; } = new();
     public Dictionary<uint, int> Prices { get; set; } = new();
