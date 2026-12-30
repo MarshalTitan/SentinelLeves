@@ -63,7 +63,7 @@ internal static class FieldDecisions
 
     public static int Priority(FieldObjective? field, uint name, bool current, bool attacking, bool nearby, int bottles, bool usingLocation, bool awaitingSpawn)
     {
-        if ((object)field == null || field.BaitItem == 0)
+        if (field is null || field.BaitItem == 0)
         {
             if (!attacking)
             {
