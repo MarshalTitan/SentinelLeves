@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/SentinelLeves/BaitPullRecovery.cs" Link="BaitPullRecovery.cs" />
+    <Compile Include="../../src/SentinelLeves/MarkedPullRecovery.cs" Link="MarkedPullRecovery.cs" />
+    <Compile Include="../../src/SentinelLeves/AutoAttackControl.cs" Link="AutoAttackControl.cs" />
     <Compile Include="../../src/SentinelLeves/FieldDecisions.cs" Link="FieldDecisions.cs" />
     <Compile Include="../../src/SentinelLeves/FieldObjective.cs" Link="FieldObjective.cs" />
     <Compile Include="../../src/SentinelLeves/LeveRoute.cs" Link="LeveRoute.cs" />

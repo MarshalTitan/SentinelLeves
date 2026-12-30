@@ -277,6 +277,7 @@ public sealed class LevesWindow : Window, IDisposable
             if (client.EncounterDetail.Length > 0)
             {
                 ImGui.TextWrapped(client.EncounterDetail);
+                if (client.AutoAttackDetail.Length > 0) ImGui.TextWrapped(client.AutoAttackDetail);
             }
             ImU8String text5 = new ImU8String(26, 1);
             text5.AppendLiteral("Supported in-zone leves · ");
@@ -556,7 +557,7 @@ public sealed class LevesWindow : Window, IDisposable
         }
         else
         {
-            ImGui.TextWrapped("Fight attackers first, then leve enemies. Machinist shoots from up to 25 yalms away. If auto-attack stalls on a marked Balor’s Bell while out of bait, Machinist tries Split Shot.");
+            ImGui.TextWrapped("Fight attackers first, then leve enemies. Machinist shoots from up to 25 yalms away. If auto-attack stalls for 3.5 seconds on a verified defeat target, Machinist tries Split Shot.");
         }
         if (flag4)
         {

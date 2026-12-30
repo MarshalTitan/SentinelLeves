@@ -1,4 +1,10 @@
-# Sentinel Leves 0.3.1.2
+# Sentinel Leves 0.3.1.3
+
+- Recover stalled Machinist auto-attacks against marked defeat targets, including the guards in Subduing the Subprime. Leves checks for damage and combat before trying Split Shot or Heated Split Shot after 3.5 seconds.
+- Show when the game accepts an auto-attack request but the toggle stays off. Leave player-controlled auto-attacks alone after manual takeover.
+- Preserve the bait checks in Don’t Forget to Cry, manual combat and configured BossMod rotations. Added simulated pull and handoff checks. Live gameplay confirmation is pending.
+
+## Sentinel Leves 0.3.1.2
 
 - Fixed a stall during Don’t Forget to Cry when Machinist selected a marked Balor’s Bell but auto-attack never landed. With no bait left, Leves can use Split Shot or Heated Split Shot after 3.5 seconds without damage.
 - Show the game’s response to a recovery shot in the run panel. Stop recovery on combat or damage and respect manual input. Manual mode and configured BossMod rotations are unchanged.
