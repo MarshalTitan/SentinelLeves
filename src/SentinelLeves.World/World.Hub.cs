@@ -76,9 +76,12 @@ public static partial class World
         return true;
     }
 
-    private static bool Embedded(string slug)
+    private static bool Embedded(string slug) => loaded && DrawHubSection(slug, Render);
+
+    private static bool DrawHubSection(string slug, Func<bool> render)
     {
-        if(insideHub || !loaded)return false;
+        if(insideHub)return false;
+        using var hostTheme = EmbeddedTheme.Inherit();
         hubTab=slug switch {
             "browse"=>0,"queue"=>1,"settings"=>2,"coverage"=>3,"efficiency"=>4,"job"=>5,
             "materials"=>6,"allowances"=>7,"goals"=>8,"history"=>9,"tracker"=>10,_=>hubTab
@@ -86,7 +89,7 @@ public static partial class World
         var keep=tab;
         insideHub=true;tab=hubTab;
         ImGui.PushID("LevesHubPanel");
-        try{return Render();}
+        try{return render();}
         finally{ImGui.PopID();hubTab=tab;tab=keep;insideHub=false;}
     }
 

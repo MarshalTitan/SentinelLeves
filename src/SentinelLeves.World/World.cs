@@ -987,16 +987,16 @@ public static partial class World
         try
         {
             ProfileTools();
-            bool num = ImGui.Checkbox("Group by zone and levemete", ref plan.Optimize) | ImGui.Checkbox("Repeat the entire queue", ref plan.Loop) | ImGui.Checkbox("Allow paid teleports", ref plan.Teleport) | Number("Gil per teleport", ref plan.Fare, 99999) | Number("Maximum allowances to spend", ref plan.Spend, 9999) | Number("Allowances to keep", ref plan.Reserve, 100) | Number("Stop at level", ref plan.Level, 100) | Number("Stop after verified rewards", ref plan.Limit, 9999) | Number("Stop on achievement ID", ref plan.Goal, 65535);
+            bool num = ObsidianStyle.Checkbox("Group by zone and levemete", ref plan.Optimize) | ObsidianStyle.Checkbox("Repeat the entire queue", ref plan.Loop) | ObsidianStyle.Checkbox("Allow paid teleports", ref plan.Teleport) | Number("Gil per teleport", ref plan.Fare, 99999) | Number("Maximum allowances to spend", ref plan.Spend, 9999) | Number("Allowances to keep", ref plan.Reserve, 100) | Number("Stop at level", ref plan.Level, 100) | Number("Stop after verified rewards", ref plan.Limit, 9999) | Number("Stop on achievement ID", ref plan.Goal, 65535);
             if (plan.Goal != 0)
             {
                 Label(atlas.Achievements.GetValueOrDefault((uint)plan.Goal, "Check this achievement ID in game."));
             }
             Label("Zero disables a stop limit. Stops apply before the next pickup. One reward is one completed journal entry.");
-            bool num2 = num | ImGui.Checkbox("Prepare all repeat deliveries", ref plan.AllDeliveries) | ImGui.Checkbox("Prefer HQ where available", ref plan.PreferHq) | ImGui.Checkbox("Order missing crafts from Workshop", ref plan.AutoWorkshop);
+            bool num2 = num | ObsidianStyle.Checkbox("Prepare all repeat deliveries", ref plan.AllDeliveries) | ObsidianStyle.Checkbox("Prefer HQ where available", ref plan.PreferHq) | ObsidianStyle.Checkbox("Order missing crafts from Workshop", ref plan.AutoWorkshop);
             Label("Automatic orders require permission in Workshop → Plugins. Orders may consume materials. Only backpack counts satisfy a delivery.");
             num2 |= RouteSettings();
-            num2 |= ImGui.Checkbox("Assist marked enemies on supported partial routes", ref plan.AssistPartial);
+            num2 |= ObsidianStyle.Checkbox("Assist marked enemies on supported partial routes", ref plan.AssistPartial);
             Label("Optional battle and company objectives only. You still handle special mechanics. Manual combat takes priority.");
             if (num2)
             {

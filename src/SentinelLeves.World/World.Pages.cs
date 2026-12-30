@@ -15,7 +15,7 @@ public static partial class World
     {
         RefreshJobs();
         ImGui.BeginDisabled(!Editing);
-        bool change=ImGui.Checkbox("Use leveling targets for Hub and scheduled starts",ref plan.AutoLevel);
+        bool change=ObsidianStyle.Checkbox("Use leveling targets for Hub and scheduled starts",ref plan.AutoLevel);
         change|=ImGui.Combo("Optimization",ref plan.Mode,Expedition.Modes,Expedition.Modes.Length);
         change|=ImGui.Combo("Job order",ref plan.OrderMode,Expedition.Strategies,Expedition.Strategies.Length);
         if(plan.Mode==7)
@@ -23,8 +23,8 @@ public static partial class World
             var weights=new[]{"XP per minute","XP per allowance","XP per gil","Owned stock","Profit"};
             for(int i=0;i<5;i++)change|=Number(weights[i],ref plan.Weights[i],100);
         }
-        change|=ImGui.Checkbox("Level supporting jobs when Workshop identifies a requirement",ref plan.Supporting);
-        change|=ImGui.Checkbox("Leave accepted leve in journal on reaching target",ref plan.StopAccepted);
+        change|=ObsidianStyle.Checkbox("Level supporting jobs when Workshop identifies a requirement",ref plan.Supporting);
+        change|=ObsidianStyle.Checkbox("Leave accepted leve in journal on reaching target",ref plan.StopAccepted);
         Number("Shared target",ref allTarget,MaxLevel);
         if(ImGui.Button("Select All Crafting Jobs")){Array.Clear(plan.Targets);Array.Fill(plan.Targets,Math.Max(1,allTarget),0,8);change=true;}
         Fit("Select All Gathering Jobs");
@@ -127,15 +127,15 @@ public static partial class World
         edit|=Number("Net gil target",ref plan.NetTarget,999999999);
         edit|=Number("Failed alternatives limit",ref plan.FailLimit,20);
         bool timed=plan.StopHour>=0;
-        if(ImGui.Checkbox("Stop at local time",ref timed)){plan.StopHour=timed?22:-1;edit=true;}
+        if(ObsidianStyle.Checkbox("Stop at local time",ref timed)){plan.StopHour=timed?22:-1;edit=true;}
         if(timed)edit|=Number("Local hour (0–23)",ref plan.StopHour,23);
-        edit|=ImGui.Checkbox("Pause at reserve until manually resumed",ref plan.PauseAtReserve);
+        edit|=ObsidianStyle.Checkbox("Pause at reserve until manually resumed",ref plan.PauseAtReserve);
         if(plan.PauseAtReserve)plan.WaitReserve=false;
-        edit|=ImGui.Checkbox("Prepare one fixed delivery batch while waiting",ref plan.AdvancePrep);
+        edit|=ObsidianStyle.Checkbox("Prepare one fixed delivery batch while waiting",ref plan.AdvancePrep);
         Label("Advance preparation requires Wait, a manual queue and a production-enabled start. Leveling waits to confirm the next route.");
-        edit|=ImGui.Checkbox("Wait for allowance recovery at reserve",ref plan.WaitReserve);
-        edit|=ImGui.Checkbox("Resume interrupted work after login",ref state.ResumeAfterReload);
-        edit|=ImGui.Checkbox("Repeat on allowance recovery",ref plan.Recurring);
+        edit|=ObsidianStyle.Checkbox("Wait for allowance recovery at reserve",ref plan.WaitReserve);
+        edit|=ObsidianStyle.Checkbox("Resume interrupted work after login",ref state.ResumeAfterReload);
+        edit|=ObsidianStyle.Checkbox("Repeat on allowance recovery",ref plan.Recurring);
         if(plan.WaitReserve)plan.PauseAtReserve=false;
         if(plan.Recurring)
         {
@@ -143,7 +143,7 @@ public static partial class World
             edit|=Number("Stop at",ref plan.EndAt,99);
         }
         ImGui.EndDisabled();
-        if(plan.Recurring)edit|=ImGui.Checkbox("Arm recurring starts for this character",ref state.Armed);
+        if(plan.Recurring)edit|=ObsidianStyle.Checkbox("Arm recurring starts for this character",ref state.Armed);
         else if(state.Armed){state.Armed=false;edit=true;}
         Label("Zero disables a limit. A recurring run needs both switches. Stop disarms the schedule.");
         if(edit){plan.Normalize();Persist();}
@@ -151,8 +151,8 @@ public static partial class World
 
     private static void TrackerPage()
     {
-        bool changed=ImGui.Checkbox("Show live tracker",ref state.Tracker);
-        changed|=ImGui.Checkbox("Lock tracker position",ref state.Locked);
+        bool changed=ObsidianStyle.Checkbox("Show live tracker",ref state.Tracker);
+        changed|=ObsidianStyle.Checkbox("Lock tracker position",ref state.Locked);
         Label("Drag the title bar to move the unlocked tracker. Closing it keeps your run active.");
         if(changed)Persist();
     }

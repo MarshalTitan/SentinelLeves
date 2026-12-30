@@ -23,6 +23,10 @@ internal static class LeveSurfaceTests
         var themes=(System.Collections.IEnumerable)ui.GetType("SentinelCore.UI.ThemeSpec",true)!.GetProperty("BuiltIns")!.GetValue(null)!;
         var preview=ui.GetType("SentinelCore.UI.Appearance",true)!.GetMethod("Preview")!;
         var push=ui.GetType("SentinelCore.UI.ObsidianStyle",true)!.GetMethod("Push")!;
+        var publish=ui.GetType("SentinelCore.UI.EmbeddedTheme",true)!.GetMethod("Publish")!;
+        var drawHub=world.GetMethod("DrawHubSection",Static)!.CreateDelegate<Func<string,Func<bool>,bool>>();
+        var tracker=world.GetMethod("TrackerPage",Static)!.CreateDelegate<Action>();
+        var originalHubTab=Field("hubTab").GetValue(null);
         int count=0,styles=0;
         var ctx=ImGui.CreateContext();
         try
@@ -33,6 +37,34 @@ internal static class LeveSurfaceTests
             io.DisplaySize=new(1600,1200);io.DeltaTime=1f/60;
             io.Fonts.AddFontDefault();
             if(!io.Fonts.Build()) throw new Exception("Font atlas unavailable");
+            // Enter the production Hub scope without connecting to the game.
+            // Supply only the offline tracker controls in place of the live game index.
+            var demo=Activator.CreateInstance(stateField.FieldType,true)!;
+            stateField.SetValue(null,demo);
+            demo.GetType().GetField("Tracker")!.SetValue(demo,true);
+            var spec=ui.GetType("SentinelCore.UI.ThemeSpec",true)!;
+            var palette=Activator.CreateInstance(spec)!;
+            const uint marker=0xe34de3;
+            spec.GetProperty("Toggle")!.SetValue(palette,marker);
+            ImGui.NewFrame();
+            ImGui.SetNextWindowSize(new(600,500));
+            ImGui.Begin("Hub");
+            ImGui.BeginChild("Tracker");
+            IDisposable publication;
+            using((IDisposable)preview.Invoke(null,[palette])!)
+                publication=(IDisposable)publish.Invoke(null,[2,true])!;
+            var draw=ImGui.GetWindowDrawList();
+            int trackerStart=draw.VtxBuffer.Size;
+            using(publication)
+                if(!drawHub("tracker",()=>{tracker();return true;}))throw new Exception("Tracker was unavailable");
+            bool painted=false;
+            for(int i=trackerStart;i<draw.VtxBuffer.Size;i++)painted|=(draw.VtxBuffer[i].Col&0xffffff)==marker;
+            if(!painted || (bool)Field("insideHub").GetValue(null)! ||
+                (bool)ui.GetType("SentinelCore.UI.ObsidianStyle")!.GetProperty("Active")!.GetValue(null)!)
+                throw new Exception("Leves did not apply and release the Hub switch style");
+            ImGui.EndChild();
+            ImGui.End();
+            ImGui.Render();
             foreach(var theme in themes)
             {
                 styles++;
@@ -77,6 +109,7 @@ internal static class LeveSurfaceTests
         {
             hostField.SetValue(null,null);
             stateField.SetValue(null,original);
+            Field("hubTab").SetValue(null,originalHubTab);
             ImGui.DestroyContext(ctx);
         }
         if(count==0)throw new Exception("No themes exercised");

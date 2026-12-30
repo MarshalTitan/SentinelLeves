@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
+using ObsidianStyle = SentinelCore.UI.ObsidianStyle;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace SentinelLeves;
@@ -121,7 +122,7 @@ public static partial class World
                 + (Complete(goalFilter) ? " · completed" : ""));
             Label("Achievement matches use the objective category. Verify any unique, area or rank requirements in game.");
         }
-        if (ImGui.Checkbox("Include partial routes requiring supervision", ref includePartial)) rankAt = 0;
+        if (ObsidianStyle.Checkbox("Include partial routes requiring supervision", ref includePartial)) rankAt = 0;
         Label("Rankings use mapped, eligible assignments. Verify actual offers and stock. Zero sheet rewards and missing times are unknown.");
         if (Environment.TickCount64 >= rankAt) RankRoutes();
         if (ranked.Length == 0) Label("No eligible matches. Check your job, allowance limits, journal space and filters.");

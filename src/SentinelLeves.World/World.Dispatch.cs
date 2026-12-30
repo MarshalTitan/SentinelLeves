@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
+using ObsidianStyle = SentinelCore.UI.ObsidianStyle;
 
 namespace SentinelLeves;
 
@@ -82,9 +83,9 @@ public static partial class World
     {
         ImGui.BeginDisabled(!Editing);
         bool edit=ImGui.Combo("Order at start",ref plan.QueueSort,sorting,sorting.Length);
-        edit|=ImGui.Checkbox("Ready deliveries first",ref plan.ReadyFirst);
-        edit|=ImGui.Checkbox("Carried deliveries only",ref plan.StockOnly);
-        edit|=ImGui.Checkbox("Defer unavailable entries and return later",ref plan.Defer);
+        edit|=ObsidianStyle.Checkbox("Ready deliveries first",ref plan.ReadyFirst);
+        edit|=ObsidianStyle.Checkbox("Carried deliveries only",ref plan.StockOnly);
+        edit|=ObsidianStyle.Checkbox("Defer unavailable entries and return later",ref plan.Defer);
         if(edit)Persist();
         ImGui.EndDisabled();
     }

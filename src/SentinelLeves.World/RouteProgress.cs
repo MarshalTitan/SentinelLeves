@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using ObsidianStyle = SentinelCore.UI.ObsidianStyle;
 
 namespace SentinelLeves;
 
@@ -116,7 +117,7 @@ public static partial class World
 
     private static bool RouteSettings()
     {
-        bool changed = ImGui.Checkbox("Permit supported large-scale pickup (10 allowances each)", ref plan.AllowLarge);
+        bool changed = ObsidianStyle.Checkbox("Permit supported large-scale pickup (10 allowances each)", ref plan.AllowLarge);
         Label("Large-scale leves require supervision. An unknown price, special objective or prompt stops automatic pickup.");
         changed |= ImGui.SliderInt("Interaction delay (ms)", ref plan.InteractionDelay, 500, 3000);
         changed |= ImGui.SliderInt("Response timeout (seconds)", ref plan.ResponseSeconds, 10, 90);

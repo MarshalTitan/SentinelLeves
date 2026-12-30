@@ -137,3 +137,7 @@ Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a sp
 
 [Previous release notes](https://github.com/MarshalTitan/SentinelLeves/releases/tag/v0.1.1.8)
 
+
+## 0.3.1.1 · Appearance
+
+Embedded Leves settings now use Hub’s active theme, switches and scale. Independent settings and automation preferences stay intact.

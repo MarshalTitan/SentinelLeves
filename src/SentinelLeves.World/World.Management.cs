@@ -104,7 +104,7 @@ public static partial class World
     {
         RefreshJobs();
         recipients??=new[]{"All recipients"}.Concat(atlas!.Rows.Values.Select(x=>x.Destination?.Npc).OfType<string>().Distinct().Order()).ToArray();
-        if(ImGui.Checkbox("Favourites only",ref starsOnly) |
+        if(ObsidianStyle.Checkbox("Favourites only",ref starsOnly) |
             ImGui.Combo("Recipient",ref recipientFilter,recipients,recipients.Length) |
             ImGui.Combo("Delivery stock",ref filterStock,stockFilters,stockFilters.Length))ClearFilter();
     }
@@ -164,34 +164,34 @@ public static partial class World
 
     private static void Policies()
     {
-        bool changed=ImGui.Checkbox("Allow saved gearset changes",ref plan.AutoEquip);
-        changed|=ImGui.Checkbox("Use highest item-level complete saved crafting set",ref plan.BetterSet);
-        changed|=ImGui.Checkbox("Automatic Gear Upgrades · designated crafting sets only",ref plan.UpgradeGear);
+        bool changed=ObsidianStyle.Checkbox("Allow saved gearset changes",ref plan.AutoEquip);
+        changed|=ObsidianStyle.Checkbox("Use highest item-level complete saved crafting set",ref plan.BetterSet);
+        changed|=ObsidianStyle.Checkbox("Automatic Gear Upgrades · designated crafting sets only",ref plan.UpgradeGear);
         if(plan.UpgradeGear)
         {
             Label("Use only unmodified upgrades from the Armoury Chest. After verification update the designated set. Use 0 to exclude a job. No gear purchases or discards.");
             for(int j=8;j<=15;j++)changed|=Number(Expedition.Code(j)+" upgrade set",ref plan.UpgradeSets[j],100);
             if(upgradeMessage.Length>0)Label(upgradeMessage);
         }
-        changed|=ImGui.Checkbox("Require HQ delivery where possible",ref plan.RequireHq);
+        changed|=ObsidianStyle.Checkbox("Require HQ delivery where possible",ref plan.RequireHq);
         if(plan.RequireHq)plan.PreserveHq=false;
-        changed|=ImGui.Checkbox("Protect HQ stock and deliver NQ only",ref plan.PreserveHq);
+        changed|=ObsidianStyle.Checkbox("Protect HQ stock and deliver NQ only",ref plan.PreserveHq);
         if(plan.PreserveHq)plan.RequireHq=false;
-        changed|=ImGui.Checkbox("Prefer HQ and permit NQ fallback",ref plan.PreferHq);
-        changed|=ImGui.Checkbox("Include every extra hand-in",ref plan.AllDeliveries);
-        changed|=ImGui.Checkbox("Retrieve eligible storage",ref plan.Storage);
-        changed|=ImGui.Checkbox("Gather missing ingredients",ref plan.Gather);
-        changed|=ImGui.Checkbox("Permit configured monster farming",ref plan.Hunt);
+        changed|=ObsidianStyle.Checkbox("Prefer HQ and permit NQ fallback",ref plan.PreferHq);
+        changed|=ObsidianStyle.Checkbox("Include every extra hand-in",ref plan.AllDeliveries);
+        changed|=ObsidianStyle.Checkbox("Retrieve eligible storage",ref plan.Storage);
+        changed|=ObsidianStyle.Checkbox("Gather missing ingredients",ref plan.Gather);
+        changed|=ObsidianStyle.Checkbox("Permit configured monster farming",ref plan.Hunt);
         changed|=ImGui.Combo("Workshop acquisition",ref plan.Acquisition,acquisitionModes,acquisitionModes.Length);
-        changed|=ImGui.Checkbox("Permit configured vendors",ref plan.Buy);
+        changed|=ObsidianStyle.Checkbox("Permit configured vendors",ref plan.Buy);
         int mode=RouteLedger.MaterialMode(plan.Mode,plan.Acquisition);
         Label($"Linked orders use {acquisitionModes[mode]}. Workshop → Material vendors controls automatic NPC spending.");
         if(mode==6)Label("Self-Sufficient blocks purchases even when vendors are enabled.");
-        changed|=ImGui.Checkbox("Group consecutive delivery products",ref plan.PrepareAll);
+        changed|=ObsidianStyle.Checkbox("Group consecutive delivery products",ref plan.PrepareAll);
         changed|=Number("Maximum batch runs",ref plan.BatchSize,250);
         changed|=Number("Maximum session gil",ref plan.MaxGil,999999999);
         changed|=Number("Minimum gil balance",ref plan.MinGil,999999999);
-        changed|=ImGui.Checkbox("Allow leve teleports",ref plan.Teleport);
+        changed|=ObsidianStyle.Checkbox("Allow leve teleports",ref plan.Teleport);
         changed|=Number("Maximum teleport fare",ref plan.Fare,99999);
         Label("Zero session gil blocks Workshop spending. Leves teleports still require permission and use the fare limit. Enable Leves production in Workshop → Plugins. Workshop permissions also apply.");
         if(changed){plan.Normalize();nextRanking=0;review=null;Persist();}

@@ -1,4 +1,8 @@
-# Sentinel Leves 0.3.1.0
+# Sentinel Leves 0.3.1.1
+
+Embedded Leves settings now use Hub’s active theme, switches and scale. Independent settings and automation preferences stay intact.
+
+## Sentinel Leves 0.3.1.0
 
 - Select a Workshop acquisition strategy in Materials, including through Hub. Self-Sufficient overrides purchase permissions. Automatic shopping also requires the current Workshop character’s explicit approval and budget.
 - Review missing ingredient prices, bundle quantities and vendor locations in Exchange. Leveling estimates now consolidate shared ingredients and preserve protected stock.
