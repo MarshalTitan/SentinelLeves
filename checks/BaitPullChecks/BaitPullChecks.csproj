@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/SentinelLeves/BaitPullRecovery.cs" Link="BaitPullRecovery.cs" />
+    <Compile Include="../../src/SentinelLeves/FieldDecisions.cs" Link="FieldDecisions.cs" />
+    <Compile Include="../../src/SentinelLeves/FieldObjective.cs" Link="FieldObjective.cs" />
+    <Compile Include="../../src/SentinelLeves/LeveRoute.cs" Link="LeveRoute.cs" />
+    <Compile Include="../../src/SentinelLeves/RoutePoint.cs" Link="RoutePoint.cs" />
+    <Compile Include="../../src/SentinelLeves/LeveRules.cs" Link="LeveRules.cs" />
+    <Compile Include="../../src/SentinelLeves/Threat.cs" Link="Threat.cs" />
+    <Compile Include="../../src/SentinelLeves/ManualActivity.cs" Link="ManualActivity.cs" />
+    <Compile Include="../../src/SentinelLeves/RunSettings.cs" Link="RunSettings.cs" />
+  </ItemGroup>
+</Project>

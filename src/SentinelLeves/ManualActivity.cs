@@ -10,6 +10,14 @@ internal sealed class ManualActivity
 
     private ulong lastTarget;
 
+    // Only consume a sequence change observed synchronously inside our own
+    // successful request. Never mask an earlier or subsequent player action.
+    internal void OwnAction(ushort before, ushort after)
+    {
+        if (lastSequence == before && after != before)
+            lastSequence = after;
+    }
+
     public bool Sample(long now, bool moving, bool attackKey, ulong target, ulong assigned, ushort? sequence, bool watchActions)
     {
         bool flag = target != 0L && target != assigned && target != lastTarget;

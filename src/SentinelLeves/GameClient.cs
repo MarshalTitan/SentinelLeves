@@ -68,6 +68,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
 
     private bool openerSent;
 
+    private readonly BaitPullRecovery baitPull = new();
+
     private readonly HashSet<ushort> finishedLeves = new HashSet<ushort>();
 
     private ushort activeSeen;
@@ -667,7 +669,9 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         if (battleNpc2 != null)
         {
             prime?.Moving();
-            return Engage(player, battleNpc2, settings);
+            bool recoverBait = BaitPullRecovery.IsBaitSource(route, activeSeen,
+                battleNpc2.NameId, num.Value, tickCount < fieldWaitUntil);
+            return Engage(player, battleNpc2, settings, recoverBait ? route : null);
         }
         ReleaseAttack();
         combat.Release();
@@ -866,10 +870,11 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         return false;
     }
 
-    private unsafe Step Engage(IGameObject player, IBattleNpc enemy, RunSettings settings)
+    private unsafe Step Engage(IGameObject player, IBattleNpc enemy, RunSettings settings, LeveRoute? baitRoute = null)
     {
         long num = (lastEnemySeen = Environment.TickCount64);
-        uint num2 = World.RangeJob(objects.LocalPlayer?.ClassJob.RowId ?? 0);
+        uint actualJob = objects.LocalPlayer?.ClassJob.RowId ?? 0;
+        uint num2 = World.RangeJob(actualJob);
         if (engaging != enemy.GameObjectId)
         {
             ReleaseAttack();
@@ -880,7 +885,9 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         if (lastEngaged != 0L && enemy.CurrentHp < lastHp)
         {
             lastEngaged = num;
+            baitPull.Progress();
         }
+        if (baitRoute != null && InCombat) baitPull.Progress();
         lastHp = enemy.CurrentHp;
         long noDamageMs = ((settings.Manual || lastEngaged == 0L) ? 0 : (num - lastEngaged));
         bool flag = FieldDecisions.CanAttack(num2, player.Position, enemy.Position, enemy.HitboxRadius, noDamageMs);
@@ -945,7 +952,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         }
         if (!settings.Manual && num - lastEngaged > 25000)
         {
-            return Block("No damage to " + enemy.Name.TextValue + " for 25 seconds. Check range and combat control.");
+            return Block("No damage to " + enemy.Name.TextValue + " for 25 seconds. " +
+                (baitPull.Detail.Length == 0 ? "Check range and combat control." : baitPull.Detail));
         }
         if (target.Target?.GameObjectId != enemy.GameObjectId)
         {
@@ -976,17 +984,71 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                 }
             }
         }
+        // A stuck toggle can report either state. Give a due recovery check
+        // priority over another attempt to arm it on the same action throttle.
+        if (baitRoute != null && num >= nextAction && baitPull.BeginCheck(num, noDamageMs,
+            actualJob, settings, InCombat, engaging, target.Target?.GameObjectId ?? 0))
+            RecoverBaitPull(player, enemy, baitRoute, num);
+
         UIState* ptr2 = UIState.Instance();
         if (ptr2 == null)
         {
-            return Wait("Waiting for the auto-attack controls.");
+            return Wait(baitPull.Detail.Length > 0 ? baitPull.Detail : "Waiting for the auto-attack controls.");
         }
         if (LeveRules.NeedsAutoAttack(settings, target.Target?.GameObjectId == enemy.GameObjectId, ptr2->WeaponState.AutoAttackState.Get()) && CanAct(850) && ptr2->WeaponState.AutoAttackState.Set(newState: true))
         {
             attackOwner = enemy.GameObjectId;
         }
         string value2 = ((num2 == 31) ? $" · {FieldDecisions.Gap(player.Position, enemy.Position, enemy.HitboxRadius):0.0}y" : "");
-        return Wait($"{enemy.Name.TextValue} · {(settings.UseRotation ? combat.Detail : "Auto-attack")}{value2} · {enemy.CurrentHp} HP");
+        var mode = settings.UseRotation ? combat.Detail : "Auto-attack";
+        if (baitRoute != null && !settings.UseRotation && actualJob == FieldDecisions.Machinist && !InCombat)
+            mode = baitPull.Detail.Length > 0 ? baitPull.Detail :
+                (ptr2->WeaponState.AutoAttackState.Get() ? "Auto-attack armed" : "Waiting for auto-attack");
+        return Wait($"{enemy.Name.TextValue} · {mode}{value2} · {enemy.CurrentHp} HP");
+    }
+
+    private unsafe void RecoverBaitPull(IGameObject player, IBattleNpc enemy, LeveRoute route, long now)
+    {
+        // Revalidate the same leve actor. Never fire at a new selection, a
+        // self-defence match, a different event, or a stale object-table slot.
+        if (!Available || !SameCharacter || Dead || Busy || Mounted || Flying || InCombat ||
+            state.IsPvP || activeSeen != route.Id || route.Objective?.BaitSource != enemy.NameId ||
+            route.Start.Territory != Territory || player.Address == 0 ||
+            target.Target?.GameObjectId != engaging || enemy.GameObjectId != engaging ||
+            !TryMatchEnemy(enemy, route, player, false, out var threat, out _, out _) || threat != Threat.None ||
+            !FieldDecisions.InShotRange(player.Position, enemy.Position, enemy.HitboxRadius))
+            return;
+
+        var actions = ActionManager.Instance();
+        if (actions == null)
+        {
+            baitPull.Blocked("action controls unavailable");
+            return;
+        }
+        uint shot = actions->GetAdjustedActionId(BaitPullRecovery.SplitShot);
+        if (!BaitPullRecovery.IsShot(shot) || !ActionManager.CanUseActionOnTarget(shot, (GameObject*)enemy.Address))
+        {
+            baitPull.Blocked("shot unavailable for this target");
+            return;
+        }
+        var point = enemy.Position;
+        actions->AutoFaceTargetPosition(&point, engaging);
+        uint status = actions->GetActionStatus(ActionType.Action, shot, engaging,
+            checkRecastActive: true, checkCastingActive: true, null);
+        if (status != 0)
+        {
+            baitPull.Blocked($"game status {status}");
+            return;
+        }
+        if (target.Target?.GameObjectId != engaging || !CanAct(1000)) return;
+        ushort sequence = actions->LastUsedActionSequence;
+        if (!actions->UseAction(ActionType.Action, shot, engaging, 0u, ActionManager.UseActionMode.None, 0u, null))
+        {
+            baitPull.Blocked("game declined the shot");
+            return;
+        }
+        activity.OwnAction(sequence, actions->LastUsedActionSequence);
+        baitPull.Sent(now);
     }
 
     private unsafe void ReleaseAttack()
@@ -1014,6 +1076,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         engagementLanding = null;
         lastEngaged = (lastHp = 0u);
         openerSent = false;
+        baitPull.Reset();
     }
 
     private unsafe RoutePoint? NextObjective(LeveRoute route, Vector3 from)

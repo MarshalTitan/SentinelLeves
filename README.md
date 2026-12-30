@@ -1,6 +1,6 @@
 # Sentinel Leves
 
-Sentinel Leves 0.3.1.0 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
+Sentinel Leves 0.3.1.2 indexes the installed game sheets and adds a character-specific worldwide queue. **Open `/sentinelleves` and check the route status before spending allowances.** Use **Local battle batches** to keep the previous Northern Thanalan workflow and preferences.
 
 ## Start a delivery queue
 
@@ -132,6 +132,10 @@ On any active battleleve, an enemy targeting you in combat or casting at you tak
 **Auto-attack** and **BossMod** also defend you during ground travel and resume your route when combat ends. Machinist stops at a gap of 25 yalms or fires from the current position if closer. If the target takes no damage for six seconds, Sentinel tries a shorter range. **BossMod** uses a named rotation preset with automatic targeting and AI positioning off. An empty preset falls back to normal auto-attack. **Manual** waits for the player to fight. Disable competing movement and targeting automation before starting.
 
 ## Don’t Forget to Cry
+
+In **Auto-attack** mode on Machinist, a marked Balor’s Bell can stay selected without starting combat. With no Tears of Nepenthe left and no spawn pending, Leves gives auto-attack 3.5 seconds to land. If the same target is still in range and no damage or combat has registered, Leves checks the game’s current version of Split Shot and tries to fire. The run panel distinguishes an armed auto-attack, a game status code, a declined shot and an accepted request waiting for damage. One additional shot can be accepted after six seconds without progress. The usual 25-second timeout remains in place.
+
+This recovery does not run in Manual mode, with an active BossMod rotation, against the spawned Balor or on other jobs. An empty BossMod preset still uses the normal Auto-attack mode. To verify in game, start out of bait on Machinist, confirm the marked Bell is defeated from range and check that the next bottle is used at a Prime Location. A manual attack should still yield control.
 
 Sentinel clears nearby marked enemies and prioritizes an attacking enemy or a spawned Balor. With Tears of Nepenthe in the bag, it selects a Prime Location and stays still while using the item. It waits for the bottle count to drop before choosing the next spot. When the supply runs out, it waits briefly for a spawn, then looks for a marked Balor’s Bell. After three unconfirmed item attempts, item use waits for you to resolve the location manually.
 

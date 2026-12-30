@@ -556,7 +556,7 @@ public sealed class LevesWindow : Window, IDisposable
         }
         else
         {
-            ImGui.TextWrapped("Fight attackers first, then leve enemies. Machinist shoots from up to 25 yalms away.");
+            ImGui.TextWrapped("Fight attackers first, then leve enemies. Machinist shoots from up to 25 yalms away. If auto-attack stalls on a marked Balor’s Bell while out of bait, Machinist tries Split Shot.");
         }
         if (flag4)
         {

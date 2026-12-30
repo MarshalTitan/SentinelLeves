@@ -1,4 +1,10 @@
-# Sentinel Leves 0.3.1.1
+# Sentinel Leves 0.3.1.2
+
+- Fixed a stall during Don’t Forget to Cry when Machinist selected a marked Balor’s Bell but auto-attack never landed. With no bait left, Leves can use Split Shot or Heated Split Shot after 3.5 seconds without damage.
+- Show the game’s response to a recovery shot in the run panel. Stop recovery on combat or damage and respect manual input. Manual mode and configured BossMod rotations are unchanged.
+- Includes simulated combat and input tests. Live gameplay confirmation is pending.
+
+## Sentinel Leves 0.3.1.1
 
 Embedded Leves settings now use Hub’s active theme, switches and scale. Independent settings and automation preferences stay intact.
 
