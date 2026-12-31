@@ -184,7 +184,7 @@ public sealed class LevesWindow : Window, IDisposable
             string text = page;
             int num = ((text == "settings") ? 1 : ((text == "diagnostics") ? 2 : 0));
             int index = num;
-            string status = (workflow.Waiting ? "Waiting" : (workflow.Running ? "Running" : ((workflow.Phase == Phase.Stopped) ? "Stopped" : "Ready")));
+            string status = (World.IsPaused ? "Paused" : workflow.Waiting ? "Waiting" : (workflow.Running ? "Running" : ((workflow.Phase == Phase.Stopped) ? "Stopped" : "Ready")));
             uint color = (workflow.Waiting ? 16762460u : ((workflow.Phase == Phase.Stopped) ? 13357268u : 5304757u));
             ObsidianWindow.Draw("Sentinel Leves", ImGuiHelpers.GlobalScale, settings.Design, new SentinelWindowOpacity(settings.WindowOpacity, delegate(float value)
             {
@@ -219,7 +219,7 @@ public sealed class LevesWindow : Window, IDisposable
             RequestCollapse = ToggleCollapse,
             CollapseTooltip = (collapsed ? "Expand" : "Minimize"),
             IsCollapsed = collapsed,
-            Status = new SentinelModernStatusPillOptions(workflow.Waiting ? "Waiting" : (workflow.Running ? "Running" : ((workflow.Phase == Phase.Stopped) ? "Stopped" : "Ready"))),
+            Status = new SentinelModernStatusPillOptions(World.IsPaused ? "Paused" : workflow.Waiting ? "Waiting" : (workflow.Running ? "Running" : ((workflow.Phase == Phase.Stopped) ? "Stopped" : "Ready"))),
             RequestClose = delegate
             {
                 base.IsOpen = false;
@@ -292,13 +292,14 @@ public sealed class LevesWindow : Window, IDisposable
                 return;
             }
         }
+        string runStatus = World.IsPaused ? World.PauseReason : workflow.Status;
         if (usingObsidian)
         {
-            SentinelStatusCard.Draw("run", "Battleleves", Workflow.Title(workflow.Phase), workflow.Waiting ? SentinelCardTone.Warning : (workflow.Running ? SentinelCardTone.Enabled : SentinelCardTone.Neutral), ObsidianStyle.Scale, workflow.Status);
+            SentinelStatusCard.Draw("run", "Battleleves", World.IsPaused ? "Paused" : Workflow.Title(workflow.Phase), World.IsPaused || workflow.Waiting ? SentinelCardTone.Warning : (workflow.Running ? SentinelCardTone.Enabled : SentinelCardTone.Neutral), ObsidianStyle.Scale, runStatus);
         }
         else
         {
-            ImGui.TextWrapped(workflow.Status);
+            ImGui.TextWrapped(runStatus);
         }
         if (workflow.Current.Length > 0)
         {
@@ -354,14 +355,22 @@ public sealed class LevesWindow : Window, IDisposable
             text8.AppendLiteral(" selections. Raise it in Settings to collect more.");
             ImGui.TextWrapped(text8);
         }
-        ImGui.BeginDisabled(workflow.Running || settings.Leves.Count == 0 || !client.Available);
-        if (ImGui.Button("Start"))
+        if (workflow.Running)
         {
-            LeveRoute[] array = settings.Leves.Select((ushort num3) => routes.FirstOrDefault((LeveRoute leveRoute) => leveRoute.Id == num3)).OfType<LeveRoute>().DistinctBy((LeveRoute leveRoute) => leveRoute.Id)
-                .ToArray();
-            start(new RunSettings(array, Math.Clamp(settings.Difficulty, 0, 4), num, Math.Clamp(settings.Reserve, 0, 100), settings.Fly, settings.UseBossMod ? settings.BossPreset.Trim() : "", (uint)Math.Max(0, settings.OpenerAction), settings.ManualCombat));
+            if (ImGui.Button(World.IsPaused ? "Resume" : "Pause"))
+                World.TogglePause();
         }
-        ImGui.EndDisabled();
+        else
+        {
+            ImGui.BeginDisabled(settings.Leves.Count == 0 || !client.Available);
+            if (ImGui.Button("Start"))
+            {
+                LeveRoute[] array = settings.Leves.Select((ushort num3) => routes.FirstOrDefault((LeveRoute leveRoute) => leveRoute.Id == num3)).OfType<LeveRoute>().DistinctBy((LeveRoute leveRoute) => leveRoute.Id)
+                    .ToArray();
+                start(new RunSettings(array, Math.Clamp(settings.Difficulty, 0, 4), num, Math.Clamp(settings.Reserve, 0, 100), settings.Fly, settings.UseBossMod ? settings.BossPreset.Trim() : "", (uint)Math.Max(0, settings.OpenerAction), settings.ManualCombat));
+            }
+            ImGui.EndDisabled();
+        }
         ImGui.SameLine();
         ImGui.BeginDisabled(!workflow.Running);
         if (ImGui.Button("Stop"))

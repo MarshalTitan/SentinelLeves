@@ -194,13 +194,14 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
             return;
         }
         long tickCount = Environment.TickCount64;
-        if (!workflow.Running || tickCount < nextTick || client.nav.Provider.Blocked)
+        if (!workflow.Running || tickCount < nextTick)
+            return;
+        nextTick = tickCount + 160;
+        if (client.nav.Provider.Blocked || !client.nav.Provider.Reserve("Levequests"))
         {
+            workflow.MovementBlocked();
             return;
         }
-        nextTick = tickCount + 160;
-        if (!client.nav.Provider.Reserve("Levequests"))
-            return;
         Phase phase = workflow.Phase;
         bool waiting = workflow.Waiting;
         int num = workflow.Pending + workflow.AwaitingReward;

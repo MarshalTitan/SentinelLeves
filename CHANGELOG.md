@@ -1,4 +1,10 @@
-# Sentinel Leves 0.3.1.4
+# Sentinel Leves 0.3.1.5
+
+- Fixed a pause during local battle objectives such as Don't Forget to Cry. Movement input gives you control, then Leves checks the journal and resumes from your current position after a quiet second.
+- Added Pause and Resume beside Stop in local battle batches. Deliberate pauses and route errors stay paused until reviewed. The run screen shows the reason.
+- Updated the bundled navigation libraries to SentinelCore 0.13.0.3. Existing settings are unchanged. Live gameplay confirmation is pending.
+
+## Sentinel Leves 0.3.1.4
 
 Use the shared movement settings when choosing flight and mount thresholds. Resume the next step after a confirmed dismount or arrival. Approach ranged targets from a viable attack position with a fallback if the projected route fails. Preserve bait handling and combat ownership.
 

@@ -27,6 +27,8 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
     private bool suspended;
 
     private bool playerControl;
+    private bool movementHandoff;
+    private long? quietInputAt;
 
     private int retrySeconds;
 
@@ -116,7 +118,8 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         route = null;
         pending.Clear();
         turnIns.Clear();
-        suspended = (playerControl = false);
+        suspended = (playerControl = movementHandoff = false);
+        quietInputAt = null;
         retrySince = null;
         retrySeconds = 0;
         if (run.Routes.Length == 0 || run.Repeat < 1 || run.Difficulty < 0 || run.Reserve < 0)
@@ -281,6 +284,7 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
 
     private void Suspend(string reason)
     {
+        quietInputAt = null;
         if (!suspended)
         {
             suspended = true;
@@ -288,6 +292,42 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
             client.ReleaseControls();
         }
         Status = reason;
+    }
+
+    // The navigation adapter can see a short movement pulse before this workflow ticks.
+    // Share the regular manual takeover path, retaining the active batch and pending bait.
+    internal bool YieldForMovement()
+    {
+        if (Phase != Phase.Fight || route == null || settings == null || !client.Available ||
+            !client.SameCharacter || client.Dead || !client.Overworld || client.Territory != route.Pickup.Territory)
+            return false;
+        YieldToPlayer();
+        movementHandoff = true;
+        quietInputAt = null;
+        return true;
+    }
+
+    private void YieldToPlayer()
+    {
+        if (!playerControl)
+        {
+            client.YieldControl();
+            playerControl = true;
+            quietSince = noOffersSince = null;
+        }
+        Status = "You have control. Resuming from your position after input stops.";
+    }
+
+    internal void MovementBlocked() => quietInputAt = null;
+
+    internal void PauseForReview(string reason)
+    {
+        if (!Running) return;
+        movementHandoff = false;
+        quietInputAt = retrySince = quietSince = noOffersSince = null;
+        playerControl = true;
+        Status = reason;
+        client.ReleaseControls();
     }
 
     public void Tick()
@@ -319,14 +359,18 @@ public sealed class Workflow(ILeveClient client, TimeProvider clock)
         }
         if (client.PlayerActive(settings))
         {
-            if (!playerControl)
-            {
-                playerControl = true;
-                quietSince = (noOffersSince = null);
-                client.YieldControl();
-            }
-            Status = "You have control. Resuming from your position after input stops.";
+            quietInputAt = null;
+            YieldToPlayer();
             return;
+        }
+        if (movementHandoff)
+        {
+            // Reserve blocks ticks while movement is held or the provider is still stopping.
+            // Start the grace period on the first eligible tick, never at the original keypress.
+            quietInputAt ??= clock.GetTimestamp();
+            if (Elapsed(quietInputAt.Value) < 1.0) return;
+            movementHandoff = false;
+            quietInputAt = null;
         }
         if (suspended || playerControl)
         {

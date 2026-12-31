@@ -1057,7 +1057,15 @@ public static partial class World
         icons = new GameIcons(texture, data);
         lease = new SentinelActivityLease("SentinelLeves");
         controlRequest = null;
-        NavigationService.OnControl = command => controlRequest = command;
+        NavigationService.OnControl = command =>
+        {
+            // Manual origin is local to this synchronous notification. A real control
+            // command always takes priority, even if the two arrive in the same frame.
+            if (command == "pause" && NavigationService.HandlingManualOverride)
+                controlRequest ??= "movement";
+            else if (controlRequest is not ("stop" or "cancel"))
+                controlRequest = command;
+        };
         loaded = true;
         ConnectHub();
         port = new WorkflowPort(p.plugin, "SentinelLeves", Read, Control);
@@ -1294,8 +1302,18 @@ public static partial class World
         message = hint;
     }
 
+    public static bool IsPaused => paused;
+    public static string PauseReason => message;
+
+    public static void TogglePause()
+    {
+        if (!Control(paused ? "Resume" : "Pause") && paused)
+            message = "Still paused. Check your character and other active workflows before resuming.";
+    }
+
     private static void Pause(string hint)
     {
+        if (controlRequest == "movement") controlRequest = null;
         paused = true;
         ClearUpgrade();
         state.NeedsReview=true;
@@ -1310,7 +1328,7 @@ public static partial class World
             {
                 if (native.Running)
                 {
-                    native.Defer("Queue paused.");
+                    native.PauseForReview(hint);
                 }
                 else
                 {
@@ -1359,6 +1377,7 @@ public static partial class World
 
     public static void Cancel()
     {
+        controlRequest = null;
         requestedStart="";
         if(state.Armed){state.Armed=false; Persist();}
         if (loaded)
@@ -1500,6 +1519,13 @@ public static partial class World
         }
         try
         {
+            if (controlRequest == null && !paused && !state.Active && native.Running &&
+                NavigationService.Paused && NavigationService.Error.Length != 0)
+            {
+                // An asynchronous stop may fail after the original input notification.
+                Pause("MappingTheRealm · " + NavigationService.Error);
+                return true;
+            }
             if (controlRequest is { } command)
             {
                 controlRequest = null;
@@ -1508,6 +1534,21 @@ public static partial class World
                     switch (command)
                     {
                         case "cancel": case "stop": host.Stop(); return true;
+                        case "movement":
+                            if (paused) return true;
+                            if (client.nav.LastFailureWasPath || NavigationService.Error.Length != 0)
+                                goto case "pause";
+                            if (!state.Active && native.Running && IsLive && lease.IsHeld &&
+                                NavigationService.Paused && native.YieldForMovement())
+                            {
+                                // Never replay the previous destination. Reserve still checks
+                                // ownership, held input and the asynchronous stop before Tick.
+                                NavigationService.Reset();
+                                host.signals.Emit(SignalKind.Waiting);
+                                return true;
+                            }
+                            Pause("Movement interrupted navigation. Select Resume to continue.");
+                            return true;
                         case "pause":
                             if (client.nav.LastFailureWasPath) Pause(client.nav.Detail);
                             else if (NavigationService.Error.Length != 0) Pause("MappingTheRealm · " + NavigationService.Error);

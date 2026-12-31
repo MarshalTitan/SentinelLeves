@@ -41,8 +41,10 @@ internal static class Parity
             reference = (string[])adapter.GetType(typeof(Parity).FullName!, true)!
                 .GetMethod(nameof(Exercise))!.Invoke(null, [baseline])!;
         var candidate = Exercise(stage);
-        new DecisionTrace(Assembly.LoadFrom(Path.Combine(stage, "SentinelLeves.dll")),
-            Assembly.LoadFrom(Path.Combine(stage, "SentinelLeves.World.dll")), new()).DeliveryRecovery();
+        var current = new DecisionTrace(Assembly.LoadFrom(Path.Combine(stage, "SentinelLeves.dll")),
+            Assembly.LoadFrom(Path.Combine(stage, "SentinelLeves.World.dll")), new());
+        current.DeliveryRecovery();
+        current.MovementRecovery();
         var known = candidate.Where(x => x.StartsWith("API ")).ToHashSet();
         var contracts = reference.Where(x => x.StartsWith("API ")).ToArray();
         foreach (var api in contracts)
@@ -428,6 +430,80 @@ internal static class Parity
                     if (success) break;
                 }
             }
+        }
+
+        public void MovementRecovery()
+        {
+            int checks=0;
+            void Expect(bool ok,string message)
+            {
+                if (!ok) throw new InvalidDataException(message);
+                checks++;
+            }
+            foreach (bool completedDuringInput in new[]{false,true})
+            {
+                var time = new Clock();
+                bool same=true, dead=false, hands=false, changed=false;
+                uint territory=147;
+                int fights=0, yields=0, releases=0, reads=0;
+                var game=DispatchProxy.Create(T("ILeveClient"),typeof(LeveTestClient));
+                ((LeveTestClient)game).Handler = (method,args) =>
+                {
+                    switch(method.Name)
+                    {
+                        case "get_Available": case "get_Overworld": return true;
+                        case "get_SameCharacter": return same;
+                        case "get_Dead": return dead;
+                        case "get_InCombat": case "get_DialogueOpen": return false;
+                        case "get_Territory": return territory;
+                        case "get_Allowances": return 36;
+                        case "get_JournalCount": return 2;
+                        case "get_Detail": return "Live objective";
+                        case "PlayerActive": return hands;
+                        case "ReadJournal":
+                            ++reads;
+                            return Enum.Parse(T("Journal"),(ushort)args[0]! == 645 ?
+                                (changed ? "Changed" : "Active") : "Accepted");
+                        case "Fight": ++fights; return Enum.Parse(T("Step"),"Waiting");
+                        case "YieldControl": yields++; return null;
+                        case "ReleaseControls": releases++; return null;
+                        default: throw new InvalidDataException("Unexpected request after handoff " + method.Name);
+                    }
+                };
+                var run = New("Workflow",game,time);
+                bool Yield() => (bool)Call(run,"YieldForMovement")!;
+                void Tick(long ms) { time.Ms+=ms; Call(run,"Tick"); }
+                Expect(!Yield(),"idle must not run");
+                var opts=New("RunSettings",Many("LeveRoute",Route(645),Route(644)),3,2,4,true,"",0u,false);
+                Expect((bool)Call(run,"Start",opts)! && (int)Get(run,"Pending")! == 2,"active batch");
+                same=false; Expect(!Yield(),"wrong character"); same=true;
+                territory=1; Expect(!Yield(),"wrong territory"); territory=147;
+                dead=true; Expect(!Yield(),"defeated"); dead=false;
+                Expect(Yield() && (bool)Get(run,"Waiting")! && yields==1 && releases==0,"immediate yield");
+                int before=reads;
+                Tick(5000); Tick(750);
+                Call(run,"MovementBlocked");
+                Tick(2000); Tick(999);
+                Expect(reads==before && fights==0,"blocked provider does not count as quiet time");
+                hands=true; Tick(100); Tick(2500);
+                hands=false; Tick(500); Tick(999);
+                Expect(reads==before && fights==0 && yields==1,"manual input resets quiet period");
+                changed=completedDuringInput;
+                Tick(1);
+                Expect(reads>before && (int)Get(run,"Pending")! == 2 && (int)Get(run,"Completed")! == 0,
+                    "same batch and reward count, fresh journal");
+                Expect(fights==(changed ? 0 : 1),"only fight an active objective");
+                if (!changed)
+                {
+                    Expect(Yield(),"second interruption");
+                    Call(run,"PauseForReview","Operator pause");
+                    Expect((string)Get(run,"Status")! == "Operator pause" && releases==1,"explicit pause releases control");
+                }
+                Call(run,"Stop","Test stop");
+                Tick(5000);
+                Expect(!Yield() && !(bool)Get(run,"Running")! && fights==(changed ? 0 : 1),"stop wins");
+            }
+            Console.WriteLine($"Local battle movement handoff passed {checks} checks.");
         }
 
         // These calls exercise the real Workflow class. Only its game adapter and clock are simulated.

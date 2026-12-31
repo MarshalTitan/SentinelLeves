@@ -113,7 +113,8 @@ Use the [MarshalTitan Sentinel catalog](https://raw.githubusercontent.com/Marsha
 1. Select **Local battle batches**. Load MappingTheRealm 2.0+. Enable TextAdvance to advance NPC conversations automatically. Without it, advance ordinary dialogue yourself.
 2. At Rurubana, choose the four-leve shortcut. Set **Run reward limit** to **4** and choose **Auto-attack**. Set the desired difficulty from +0 to +4. Ground movement is sufficient for this test.
 3. Press Start. The plugin checks the journal after each pickup. It takes available selected titles up to the reward limit, free journal slots and spendable allowances. It declines the game’s return offer between objectives and accepts after the last leve. It then claims the batch and repeats until it reaches your reward limit or you press Stop.
-4. Check **Diagnostics** if the run is waiting. Resolve unrelated windows in game. Start can resume a selected active leve or a batch in the journal. A reward counts when its own completion action and journal removal are observed.
+4. While a local battle batch is running, use **Pause**, **Resume** or **Stop** directly on **Run**. Movement input during a local battle objective yields control and discards the old path. After movement stops and a quiet second passes, Leves rechecks the active objective. Deliberate pauses, failed paths and other queue types still require review.
+5. Check **Diagnostics** if the run is waiting. Resolve unrelated windows in game. Start can resume a selected active leve or a batch in the journal. A reward counts when its own completion action and journal removal are observed.
 
 **Run reward limit** sets the maximum number of turn-ins across a run. **Allowances to save** sets the amount to leave unused. With 51 available and 4 saved, 47 new pickups are possible before any allowance regeneration. Already accepted leves cost no additional allowance.
 

@@ -15,5 +15,8 @@ internal static class WorldSignatures
     public static uint RangeJob(uint job) => throw new System.NotSupportedException();
     public static void Cancel() => throw new System.NotSupportedException();
     public static bool DenyStart() => throw new System.NotSupportedException();
+    public static string PauseReason => throw new System.NotSupportedException();
+    public static bool IsPaused => throw new System.NotSupportedException();
+    public static void TogglePause() => throw new System.NotSupportedException();
     public static bool Hold() => throw new System.NotSupportedException();
 }
