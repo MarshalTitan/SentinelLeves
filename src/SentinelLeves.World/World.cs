@@ -196,7 +196,12 @@ public static partial class World
             Wait("Yielding to manual control.");
             return false;
         }
-        if (now < nextRoute)
+        // The throttle protects the fare request, not pathfinding in a
+        // confirmed destination. Still require Lifestream to release control.
+        var movement = NavigationService.Optimization;
+        if (now < nextRoute && !(movement.Enabled && movement.ResumeAfterTeleport && travelAt > 0 &&
+            travelTarget == dest.Territory && client.Territory == dest.Territory &&
+            objects.LocalPlayer is { IsCasting: false }))
         {
             return false;
         }

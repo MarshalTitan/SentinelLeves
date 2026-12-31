@@ -1,4 +1,10 @@
-# Sentinel Leves 0.3.1.3
+# Sentinel Leves 0.3.1.4
+
+Use the shared movement settings when choosing flight and mount thresholds. Resume the next step after a confirmed dismount or arrival. Approach ranged targets from a viable attack position with a fallback if the projected route fails. Preserve bait handling and combat ownership.
+
+Live gameplay verification is pending.
+
+## Sentinel Leves 0.3.1.3
 
 - Recover stalled Machinist auto-attacks against marked defeat targets, including the guards in Subduing the Subprime. Leves checks for damage and combat before trying Split Shot or Heated Split Shot after 3.5 seconds.
 - Show when the game accepts an auto-attack request but the toggle stays off. Leave player-controlled auto-attacks alone after manual takeover.

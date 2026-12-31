@@ -47,6 +47,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
     private long takeoffAt;
 
     private long nextAction;
+    private long pendingDismount;
 
     private long lastEnemySeen;
 
@@ -54,7 +55,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
 
     private long approachStarted;
 
-    private Vector3? engagementLanding;
+    private Vector3? engagementLanding, rangedApproach;
+    private bool useDirectApproach;
 
     private ulong assignedTarget;
 
@@ -211,7 +213,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
     {
         get
         {
-            if (!Casting && !condition[ConditionFlag.Mounting])
+            if (!Casting && !condition[ConditionFlag.Mounting] && !condition[ConditionFlag.Mounting71])
             {
                 return condition[ConditionFlag.MountOrOrnamentTransition];
             }
@@ -436,6 +438,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             return Wait("Waiting for mount or cast animation.");
         }
+        var movement = nav.Provider.Optimization;
+        ReleaseDismountDelay();
         if (Flying && num < 7f)
         {
             Vector3? vector2 = nav.Floor(vector + new Vector3(0f, 2f, 0f));
@@ -459,10 +463,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
             nav.Stop();
             if (Mounted)
             {
-                if (CanAct(1100))
-                {
-                    UseGeneralAction(23u);
-                }
+                RequestDismount(1100);
                 return Wait("Dismounting after touchdown.");
             }
             return Step.Done;
@@ -471,8 +472,9 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             return Wait($"Waiting for levemete #{destination.NpcId} to load.");
         }
-        fly &= nav.Provider.CanFly;
-        if (fly && !Mounted && num >= 45f && mountAttempts < 2)
+        fly &= nav.Provider.CanFly && (!movement.Enabled || movement.PreferFlight);
+        float mountDistance = movement.Enabled && movement.FastMounting ? Math.Max(25, movement.MountDistance) : 45;
+        if (fly && !Mounted && num >= mountDistance && mountAttempts < 2)
         {
             nav.Stop();
             if (CanAct(2500))
@@ -892,6 +894,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         lastHp = enemy.CurrentHp;
         long noDamageMs = ((settings.Manual || lastEngaged == 0L) ? 0 : (num - lastEngaged));
         bool flag = FieldDecisions.CanAttack(num2, player.Position, enemy.Position, enemy.HitboxRadius, noDamageMs);
+        ReleaseDismountDelay();
+        var movement = nav.Provider.Optimization;
         if (Mounted || Flying || !flag)
         {
             if (num - approachStarted > 60000)
@@ -903,13 +907,10 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
             {
                 return Wait("Waiting for the mount animation.");
             }
-            if (Mounted && !Flying)
+            if (Mounted && !Flying && (flag || InCombat || !movement.Enabled || !movement.RemainMounted))
             {
                 nav.Stop();
-                if (CanAct(1000))
-                {
-                    UseGeneralAction(23u);
-                }
+                RequestDismount(1000);
                 return Wait("Dismounting to engage the enemy.");
             }
             if (Flying)
@@ -932,6 +933,27 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
             }
             if (nav.Ready())
             {
+                // Recheck attack eligibility on every tick, including when the
+                // enemy moves during approach. Fall back to the original path
+                // when the projected ranged point cannot be reached.
+                if (movement.Enabled && movement.OptimizedLanding && num2 == FieldDecisions.Machinist && !useDirectApproach)
+                {
+                    if (rangedApproach is not { } point ||
+                        !FieldDecisions.InShotRange(point, enemy.Position, enemy.HitboxRadius, noDamageMs))
+                    {
+                        var aim = FieldDecisions.RangedApproach(player.Position, enemy.Position, noDamageMs);
+                        rangedApproach = nav.Project(aim, 2f, 3f);
+                    }
+                    if (rangedApproach is { } ranged &&
+                        FieldDecisions.InShotRange(ranged, enemy.Position, enemy.HitboxRadius, noDamageMs) &&
+                        Vector3.DistanceSquared(player.Position, ranged) > 1f)
+                    {
+                        var step = nav.Move(player.Position, ranged, flight: false);
+                        if (nav.LastFailureWasPath) useDirectApproach = true;
+                        return MoveResult(step);
+                    }
+                    useDirectApproach = true;
+                }
                 Vector3? vector3 = nav.Project(enemy.Position, 3f, 4f);
                 if (vector3.HasValue)
                 {
@@ -1077,7 +1099,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
     private void ResetEngagement()
     {
         engaging = 0uL;
-        engagementLanding = null;
+        engagementLanding = rangedApproach = null;
+        useDirectApproach = false;
         lastEngaged = (lastHp = 0u);
         openerSent = false;
         recovery.Reset();
@@ -1126,13 +1149,27 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         return objects.Where((IGameObject npc) => npc.BaseId == point.NpcId && npc.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc && npc.IsTargetable && Vector3.DistanceSquared(npc.Position, point.Position) < 2025f).MinBy((IGameObject npc) => Vector3.DistanceSquared(npc.Position, point.Position));
     }
 
-    private unsafe static void UseGeneralAction(uint id)
+    private void RequestDismount(int throttleMs)
+    {
+        if (CanAct(throttleMs) && UseGeneralAction(23u))
+            pendingDismount = nextAction;
+    }
+
+    private void ReleaseDismountDelay()
+    {
+        if (pendingDismount == 0) return;
+        var movement = nav.Provider.Optimization;
+        if (movement.Enabled && movement.FastDismount &&
+            FieldDecisions.ReadyForFollowup(Environment.TickCount64, nextAction, pendingDismount, Busy, Mounted, Flying))
+            nextAction = 0;
+        if (nextAction != pendingDismount || Environment.TickCount64 >= pendingDismount) pendingDismount = 0;
+    }
+
+    private unsafe static bool UseGeneralAction(uint id)
     {
         ActionManager* ptr = ActionManager.Instance();
-        if (ptr != null)
-        {
+        return ptr != null && ptr->GetActionStatus(ActionType.GeneralAction, id) == 0 &&
             ptr->UseAction(ActionType.GeneralAction, id, 3758096384uL, 0u, ActionManager.UseActionMode.None, 0u, null);
-        }
     }
 
     public void ReleaseControls(bool keepResultPrompt = false)
@@ -1192,6 +1229,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
 
     private bool CanAct(int delay = 800)
     {
+        ReleaseDismountDelay();
         long tickCount = Environment.TickCount64;
         if (tickCount < nextAction)
         {

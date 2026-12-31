@@ -9,6 +9,17 @@ void Check(bool valid, string label)
     checks++;
 }
 
+Check(FieldDecisions.ReadyForFollowup(10, 50, 50, false, false, false), "Confirmed dismount unblocks next action");
+Check(!FieldDecisions.ReadyForFollowup(10, 50, 50, true, false, false), "Mount animation");
+Check(!FieldDecisions.ReadyForFollowup(10, 50, 50, false, true, false), "Still mounted");
+Check(!FieldDecisions.ReadyForFollowup(10, 50, 50, false, false, true), "Still flying");
+Check(!FieldDecisions.ReadyForFollowup(10, 60, 50, false, false, false), "Unrelated action timer");
+foreach (var (elapsed, expected) in new[] { (0, 23), (6000, 20), (12000, 13), (18000, 6) })
+{
+    var aim = FieldDecisions.RangedApproach(new Vector3(75, 10, 0), Vector3.Zero, elapsed);
+    Check(aim.X == expected && aim.Y == 0 && FieldDecisions.InShotRange(aim, Vector3.Zero, 0, elapsed),
+        "Ranged approach respects the current no-damage window");
+}
 var spot = new RoutePoint(147, 0, Vector3.Zero);
 var leve = new LeveRoute(645, "Bait", 0, spot, spot, spot, [1738, 1739])
     { Objective = new FieldObjective(2000610, 2000872, 1738, 1739) };

@@ -49,6 +49,19 @@ internal static class FieldDecisions
         return 25f;
     }
 
+    // Prefer a stationary shot from a reachable approach, never a point on
+    // the wrong floor or beyond the current no-damage recovery range.
+    internal static Vector3 RangedApproach(Vector3 from, Vector3 to, long noDamageMs)
+    {
+        var delta = from - to;
+        delta.Y = 0;
+        float distance = ShotLimit(noDamageMs) - 2f;
+        return to + (delta.LengthSquared() > distance * distance ? Vector3.Normalize(delta) * distance : delta);
+    }
+
+    internal static bool ReadyForFollowup(long now, long next, long pendingDismount, bool busy, bool mounted, bool flying)
+        => pendingDismount != 0 && pendingDismount == next && next > now && !busy && !mounted && !flying;
+
     public static Vector3 LandingAim(Vector3 from, Vector3 to)
     {
         Vector3 vector = from - to;
