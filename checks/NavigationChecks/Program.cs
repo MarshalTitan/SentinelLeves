@@ -155,6 +155,7 @@ var air = new Run(true);
 air.Interrupt();
 air.Until(() => air.Mtr.Owns);
 Check(air.Mtr.Projections == 0 && air.Mtr.Routes.Count == 2, "flight retry stays airborne");
+FlightChecks.Verify(Check);
 Console.WriteLine($"Navigation recovery checks passed: {checks}");
 
 internal sealed class Run
@@ -162,15 +163,19 @@ internal sealed class Run
     private long now = 1_000_000;
     private readonly bool flight;
     internal uint Zone = 147;
+    internal ulong EnemyId;
     internal Vector3 Position = Vector3.Zero;
-    internal Vector3 Goal = new(0, 0, 42);
+    internal Vector3 Goal;
+    internal Step LastStep { get; private set; }
     internal bool AllowDetour = true;
     internal MtrNavigation Mtr { get; } = new();
     internal Navigation Nav { get; }
 
-    internal Run(bool flight = false)
+    internal Run(bool flight = false, float distance = 42, ulong enemyId = 0)
     {
         this.flight = flight;
+        EnemyId = enemyId;
+        Goal = new(0, 0, distance);
         Nav = new Navigation(Mtr, () => Zone, () => now);
         Until(() => Mtr.Owns);
     }
@@ -179,7 +184,7 @@ internal sealed class Run
     {
         now += elapsed;
         Nav.Tick();
-        Nav.Move(Position, Goal, flight, AllowDetour);
+        LastStep = Nav.Move(Position, Goal, flight, AllowDetour, enemyId: EnemyId);
     }
 
     internal void Interrupt()

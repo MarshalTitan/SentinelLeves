@@ -32,6 +32,52 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         new SentinelCore.Navigation.MtrNavigation(plugin, "SentinelLeves", () => state.TerritoryType,
             () => objects.LocalPlayer?.Position, "Levequests"), () => state.TerritoryType);
 
+    internal void ConfigureObstacleFlight(Settings config)
+    {
+        nav.ReadFlight = () => FlightStatus(config);
+        nav.RequestFlightAction = RequestObstacleAction;
+    }
+
+    private unsafe FlightState FlightStatus(Settings config)
+    {
+        var native = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
+        return new FlightState(config.FlyOverObstacles, native != null && native->CanFly,
+            Available && SameCharacter && !Dead && Overworld && !DialogueOpen &&
+            !condition[ConditionFlag.RidingPillion] && !condition[ConditionFlag.Gathering],
+            InCombat, Busy, Mounted, Flying);
+    }
+
+    private unsafe bool RequestObstacleAction(FlightAction action)
+    {
+        var manager = ActionManager.Instance();
+        if (manager == null || !nav.Ready() || nav.Provider.Busy || InCombat || Busy ||
+            !Available || !SameCharacter || Dead || Flying || condition[ConditionFlag.RidingPillion] ||
+            (action == FlightAction.Mount ? Mounted : !Mounted))
+            return false;
+        var travel = nav.Provider.TravelPreferences;
+        var type = ActionType.GeneralAction;
+        uint id = action switch
+        {
+            FlightAction.Mount => 9u, // Mount Roulette
+            FlightAction.TakeOff => 2u, // Jump
+            FlightAction.Dismount => 23u,
+            _ => 0u
+        };
+        if (action == FlightAction.Mount && travel.UseMountRoulette != true &&
+            travel.MountId is uint mount && mount != 0)
+        {
+            type = ActionType.Mount;
+            id = mount;
+        }
+        if (id == 0 || manager->GetActionStatus(type, id) != 0 ||
+            !CanAct(action == FlightAction.TakeOff ? 250 : 1000)) return false;
+        var sequence = manager->LastUsedActionSequence;
+        if (!manager->UseAction(type, id)) return false;
+        activity.OwnAction(sequence, manager->LastUsedActionSequence);
+        if (action == FlightAction.Dismount) pendingDismount = nextAction;
+        return true;
+    }
+
     private readonly CombatProvider combat = new CombatProvider(plugin);
 
     private readonly DialogueProvider dialogue = new DialogueProvider(plugin);
@@ -434,6 +480,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         Vector3 vector = gameObject?.Position ?? destination.Position;
         Vector3 position = player.Position;
         float num = Navigation.Horizontal(position, vector);
+        if (nav.FlyingAroundObstacle) return MoveResult(nav.ContinueFlight(position));
         if (Busy)
         {
             return Wait("Waiting for mount or cast animation.");
@@ -472,7 +519,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             return Wait($"Waiting for levemete #{destination.NpcId} to load.");
         }
-        fly &= nav.Provider.CanFly && (!movement.Enabled || movement.PreferFlight);
+        fly &= !nav.RoutingAroundObstacle && nav.Provider.CanFly && (!movement.Enabled || movement.PreferFlight);
         float mountDistance = movement.Enabled && movement.FastMounting ? Math.Max(25, movement.MountDistance) : 45;
         if (fly && !Mounted && num >= mountDistance && mountAttempts < 2)
         {
@@ -584,7 +631,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
             return Wait("Yielding to manual control.");
         }
         if (Visible("JournalDetail") || Visible("Journal")) return CloseActiveJournal(route);
-        if (DialogueOpen || Busy || Casting || Player is not { } player)
+        if (DialogueOpen || ((Busy || Casting) && !nav.FlyingAroundObstacle) || Player is not { } player)
         {
             nav.Stop();
             return Wait("Waiting for the current action or dialogue.");
@@ -648,7 +695,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             return CheckBait(tickCount, num.Value);
         }
-        if (Casting)
+        if (Casting && !nav.FlyingAroundObstacle)
         {
             nav.Stop();
             return Wait("Waiting for the current cast to finish.");
@@ -678,8 +725,9 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         }
         ReleaseAttack();
         combat.Release();
+        if (engaging != 0) ClearRoute();
         ResetEngagement();
-        if (Busy || InCombat || tickCount < fieldWaitUntil)
+        if ((Busy && !nav.FlyingAroundObstacle) || InCombat || tickCount < fieldWaitUntil)
         {
             nav.Stop();
             prime?.Moving();
@@ -882,6 +930,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         {
             ReleaseAttack();
             ResetEngagement();
+            ClearRoute();
             engaging = enemy.GameObjectId;
             approachStarted = num;
         }
@@ -896,6 +945,22 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         bool flag = FieldDecisions.CanAttack(num2, player.Position, enemy.Position, enemy.HitboxRadius, noDamageMs);
         ReleaseDismountDelay();
         var movement = nav.Provider.Optimization;
+        // Continue a verified recovery through mount animation and touchdown,
+        // even if the moving enemy briefly comes into range while airborne.
+        if (nav.FlyingAroundObstacle)
+        {
+            if (!InCombat)
+            {
+                var step = MoveResult(nav.ContinueFlight(player.Position));
+                if (!nav.FlyingAroundObstacle && step == Step.Waiting)
+                {
+                    rangedApproach = null;
+                    approachStarted = num;
+                }
+                return step;
+            }
+            nav.Reset();
+        }
         if (Mounted || Flying || !flag)
         {
             if (num - approachStarted > 60000)
@@ -948,8 +1013,8 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                         FieldDecisions.InShotRange(ranged, enemy.Position, enemy.HitboxRadius, noDamageMs) &&
                         Vector3.DistanceSquared(player.Position, ranged) > 1f)
                     {
-                        var step = nav.Move(player.Position, ranged, flight: false, allowDetour: false);
-                        if (nav.LastFailureWasPath) useDirectApproach = true;
+                        var step = nav.Move(player.Position, ranged, flight: false, enemyId: engaging);
+                        if (nav.LastFailureWasPath && !nav.RoutingAroundObstacle) useDirectApproach = true;
                         return MoveResult(step);
                     }
                     useDirectApproach = true;
@@ -958,7 +1023,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                 if (vector3.HasValue)
                 {
                     Vector3 valueOrDefault2 = vector3.GetValueOrDefault();
-                    return MoveResult(nav.Move(player.Position, valueOrDefault2, flight: false, allowDetour: false));
+                    return MoveResult(nav.Move(player.Position, valueOrDefault2, flight: false, enemyId: engaging));
                 }
             }
             return Wait("Finding a reachable approach to the enemy.");
@@ -2067,7 +2132,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
 
     // Moving sideways can temporarily make a different parchment look closer.
     // Prefer the original only while it is still an eligible live candidate.
-    private bool DetouringTo(Vector3 position) =>
+    internal bool DetouringTo(Vector3 position) =>
         nav.RoutingAroundObstacle && travelingTo is { NpcId: 0 } point &&
         point.Territory == Territory && point.Position == position;
 

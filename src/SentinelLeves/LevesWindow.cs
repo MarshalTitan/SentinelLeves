@@ -458,6 +458,17 @@ public sealed class LevesWindow : Window, IDisposable
         }
     }
 
+    internal void DrawObstacleFlight()
+    {
+        bool enabled = settings.FlyOverObstacles;
+        if (ObsidianStyle.Checkbox("Fly over blocked routes", ref enabled))
+        {
+            settings.FlyOverObstacles = enabled;
+            save();
+        }
+        ImGui.TextWrapped("If ground detours fail, mount and fly when permitted outside combat. This also applies to short trips.");
+    }
+
     private void DrawSettings()
     {
         if (usingObsidian)
@@ -518,6 +529,7 @@ public sealed class LevesWindow : Window, IDisposable
             ImGui.TextWrapped(text);
         }
         flag4 |= ObsidianStyle.Checkbox("Use flight for long trips", ref value);
+        DrawObstacleFlight();
         ImGui.Separator();
         ImGui.TextUnformatted("Combat");
         if (ImGui.RadioButton("Auto-attack", !flag3 && !flag2))

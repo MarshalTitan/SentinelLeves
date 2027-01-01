@@ -511,7 +511,7 @@ public static partial class World
                 Label($"{atlas.Rows.Count:N0} named levequests · {atlas.Rows.Values.Count((Entry x) => x.Prepared)} routes implemented, awaiting testing · {atlas.Errors} unreadable records.");
                 Label($"{atlas.Rows.Values.Count((Entry x) => x.Route != null)} combat routes · {atlas.Rows.Values.Count((Entry x) => x.Gather)} gathering routes · {atlas.Rows.Values.Count((Entry x) => x.Delivery)} delivery routes");
                 Label("Implemented routes run pickup through reward verification. No newly added route has been verified live. Partial routes assist with travel and supported steps. Complete any remaining objectives in game.");
-                Label("Flight uses the existing flight setting. Cross-zone travel needs an attuned destination and a fare within your limit. Certain city transfers need Lifestream.");
+                Label("Long trips and blocked routes have separate flight settings. Cross-zone travel needs an attuned destination and a fare within your limit. Certain city transfers need Lifestream.");
                 MtrDependency.Draw(host.plugin, ObsidianStyle.Active ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale,
                     "Provides navigation for local batches and worldwide routes.", required: true, nav: NavigationService);
                 Label("An eligible leve can still be absent from the offer rotation. If a category or large-scale menu is unavailable, select the exact leve manually or skip it in Queue.");
@@ -1002,6 +1002,7 @@ public static partial class World
             bool num2 = num | ObsidianStyle.Checkbox("Prepare all repeat deliveries", ref plan.AllDeliveries) | ObsidianStyle.Checkbox("Prefer HQ where available", ref plan.PreferHq) | ObsidianStyle.Checkbox("Order missing crafts from Workshop", ref plan.AutoWorkshop);
             Label("Automatic orders require permission in Workshop → Plugins. Orders may consume materials. Only backpack counts satisfy a delivery.");
             num2 |= RouteSettings();
+            host.window.DrawObstacleFlight();
             num2 |= ObsidianStyle.Checkbox("Assist marked enemies on supported partial routes", ref plan.AssistPartial);
             Label("Optional battle and company objectives only. You still handle special mechanics. Manual combat takes priority.");
             if (num2)

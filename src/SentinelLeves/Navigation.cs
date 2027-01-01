@@ -9,7 +9,7 @@ namespace SentinelLeves;
 
 // One caller for local and worldwide routes. A projected point is only a
 // candidate. Require a complete path to its elevation before taking control.
-internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, Func<long>? clock = null)
+internal sealed partial class Navigation(MtrNavigation provider, Func<uint> territory, Func<long>? clock = null)
 {
     private Task<List<Vector3>>? query;
     private CancellationTokenSource? cancellation;
@@ -19,7 +19,9 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
     private GroundDetour? detour;
     private long searchStarted;
     private int detoursSent;
-    internal bool RoutingAroundObstacle => detour != null;
+    private bool allowFlightRecovery;
+    private ulong enemy;
+    internal bool RoutingAroundObstacle => detour != null || FlyingAroundObstacle;
     private Vector3 destination;
     private Vector3 progressPosition;
     private long lastProgress;
@@ -52,20 +54,34 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
     public Vector3? Project(Vector3 near, float searchRadius, float height)
         => provider.NearestReachable(near, searchRadius, height);
 
-    public Step Move(Vector3 from, Vector3 to, bool flight, bool allowDetour = true)
+    public Step Move(Vector3 from, Vector3 to, bool flight, bool allowDetour = true, ulong enemyId = 0)
     {
         LastFailureWasPath = false;
         if (!Valid(from) || !Valid(to))
             return Block("Navigation destination is unavailable.");
         if (!Ready()) return Wait(provider.Status);
-        if (currentFlight != flight || Vector3.DistanceSquared(destination, to) > 4f)
+        // A walking enemy can move several yalms while the player is stuck.
+        // Keep one approach for that enemy until it ends or the enemy leaves
+        // the area. Re-evaluate attack range from the live actor every tick.
+        if (enemyId != 0 && enemy == enemyId && !flight && !currentFlight)
+        {
+            float shift = Vector3.DistanceSquared(destination, to);
+            bool reached = lastWaypoint is { } point && Vector3.DistanceSquared(from, point) <= 1f;
+            if (FlyingAroundObstacle || (!reached && shift <= 64f &&
+                (RoutingAroundObstacle || lastWaypoint != null || query != null || failures > 0)))
+                to = destination;
+        }
+        if (enemyId != enemy || currentFlight != flight || Vector3.DistanceSquared(destination, to) > 4f ||
+            (!allowDetour && RoutingAroundObstacle))
         {
             Reset();
-            destination = to;
+            enemy = enemyId;
             currentFlight = flight;
         }
+        if (lastWaypoint == null && query == null && !RoutingAroundObstacle) destination = to;
+        allowFlightRecovery = !flight && allowDetour;
+        if (FlyingAroundObstacle) return ContinueFlight(from);
         var now = Now;
-        if (!allowDetour && detour != null) Reset();
         if (lastWaypoint.HasValue)
         {
             if (!provider.Owns)
@@ -120,7 +136,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
             detour = null;
             return Failed(reason);
         }
-        if (failures >= 2 || !CanDetour()) return GroundBlocked();
+        if (failures >= 2 || !CanDetour()) return BeginHop();
         if (detour == null || !detour.Near(from)) detour = new GroundDetour(from, to, path);
         searchStarted = Now;
         provider.Report("GroundDetourSearch");
@@ -134,12 +150,12 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
 
     private Step PlanDetour(GroundDetour search, Vector3 from, Vector3 to, long now)
     {
-        if (!CanDetour() || !search.Near(from) || now - searchStarted > 18000)
-            return GroundBlocked();
+        if (!search.Near(from)) return PauseRoute("Position changed during route planning.");
+        if (!CanDetour() || now - searchStarted > 18000) return BeginHop();
         if (provider.Busy) return Wait("Waiting for other movement to finish.");
         if (query == null)
         {
-            if (search.Exhausted) return GroundBlocked();
+            if (search.Exhausted) return BeginHop();
             if (search.TrySide(provider, from))
             {
                 cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(18));
@@ -163,18 +179,6 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
         var path = search.Join(leg, to);
         if (path == null) return Wait("Trying another way around the obstruction.");
         return StartPath(from, path, false);
-    }
-
-    private Step GroundBlocked()
-    {
-        DisposeQuery();
-        detour = null;
-        failures = 3;
-        LastFailureWasPath = true;
-        Detail = "Ground route blocked. Move around the obstacle, then select Resume.";
-        provider.Report("GroundRouteBlocked");
-        provider.Pause();
-        return Step.Blocked;
     }
 
     internal static bool CompletePath(List<Vector3>? path, Vector3 to)
@@ -205,6 +209,8 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
         Stop();
         failures = 0;
         detoursSent = 0;
+        enemy = 0;
+        flightTried = false;
         retryAt = 0;
         LastFailureWasPath = false;
     }
@@ -215,6 +221,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
         lastWaypoint = null;
         groundPath = null;
         detour = null;
+        hop = null;
         if (provider.Owns) provider.Stop();
     }
 
@@ -254,7 +261,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, F
         retryAt = Now + 750 * failures;
         if (failures < 3) return Step.Waiting;
         provider.Report("PathFailed");
-        if (!currentFlight) provider.Pause();
+        if (!currentFlight) return BeginHop();
         return Step.Blocked;
     }
 

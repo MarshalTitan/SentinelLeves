@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../../src/SentinelLeves/Navigation.cs" Link="Navigation.cs" />
     <Compile Include="../../src/SentinelLeves/GroundDetour.cs" Link="GroundDetour.cs" />
+    <Compile Include="../../src/SentinelLeves/ObstacleFlight.cs" Link="ObstacleFlight.cs" />
     <Compile Include="../../src/SentinelLeves/Step.cs" Link="Step.cs" />
   </ItemGroup>
 </Project>

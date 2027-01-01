@@ -9,6 +9,7 @@ internal sealed class MtrNavigation
     public bool OtherMovement { get; set; }
     public bool Busy => Owns || OtherMovement;
     public bool IsReady { get; set; } = true;
+    public bool CanFly { get; set; } = true;
     public bool Blocked => Paused;
     public bool Paused { get; set; }
     public string Status => "Test navigator";
@@ -16,10 +17,12 @@ internal sealed class MtrNavigation
     public MovementPreferences Optimization { get; } = new();
     public MtrPreferences TravelPreferences { get; } = new();
     public List<Vector3[]> Routes { get; } = [];
+    public List<bool> FlightModes { get; } = [];
     public List<(Vector3 From, Vector3 To)> Queries { get; } = [];
     public int Projections { get; private set; }
     public int Stops { get; private set; }
     public Func<Vector3, Vector3?> Project { get; set; } = p => p;
+    public Func<Vector3, Vector3?> FindLanding { get; set; } = p => p;
     public Func<Vector3, Vector3, CancellationToken, Task<List<Vector3>>> Path { get; set; } =
         (from, to, _) => Task.FromResult<List<Vector3>>([from, to]);
 
@@ -28,7 +31,8 @@ internal sealed class MtrNavigation
     public bool Pause() => Paused = true;
     public bool Stop() { Stops++; Owns = false; return true; }
     public Vector3? Floor(Vector3 point, bool allowUnreachable, float radius) => point;
-    public bool? Landable(Vector3 point) => true;
+    public bool? Landable(Vector3 point) => FindLanding(point) != null;
+    public Vector3? Landing(Vector3 point, float radius = 5) => FindLanding(point);
     public Vector3? NearestReachable(Vector3 point, float horizontal, float vertical)
     {
         Projections++;
@@ -46,6 +50,7 @@ internal sealed class MtrNavigation
     {
         if (Busy || Blocked || !IsReady) throw new InvalidOperationException("Dispatched while unavailable");
         Routes.Add(path.ToArray());
+        FlightModes.Add(fly);
         Error = "";
         return Owns = true;
     }
@@ -56,11 +61,14 @@ internal sealed class MovementPreferences
     public bool Enabled { get; set; } = true;
     public bool PathRecovery { get; set; } = true;
     public bool StuckRecovery { get; set; } = true;
+    public bool PreferFlight { get; set; } = true;
 }
 
 internal sealed class MtrPreferences
 {
     public bool AutomaticRecovery { get; set; } = true;
+    public bool? UseFlight { get; set; }
+    public bool? UseMount { get; set; }
     public int MaxRetries { get; set; } = 2;
 }
 

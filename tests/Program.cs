@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Text.Json;
 
 if (args.Length != 2) throw new ArgumentException("Expected package and Dalamud directories.");
 var stage = Path.GetFullPath(args[0]);
@@ -68,6 +69,24 @@ var directory = Assembly.LoadFrom(Path.Combine(stage,"SentinelCore.dll")).GetTyp
 if (directory.GetMethod("Find")!.Invoke(null,new object[]{"SentinelLeves"}) == null)
     throw new InvalidDataException("Missing Hub registration");
 Parity.Check(stage, ".deps/baseline");
+
+var settingsType = plugins[0].GetType("SentinelLeves.Settings", true)!;
+var obstacleFlight = settingsType.GetProperty("FlyOverObstacles")!;
+var longFlight = settingsType.GetProperty("Fly")!;
+foreach (bool longTrips in new[] { false, true })
+{
+    var config = JsonSerializer.Deserialize(JsonSerializer.Serialize(new { Fly = longTrips }), settingsType)!;
+    if (obstacleFlight.GetValue(config) is not true)
+        throw new InvalidDataException("Missing obstacle flight default for an existing configuration.");
+    foreach (bool enabled in new[] { false, true })
+    {
+        obstacleFlight.SetValue(config, enabled);
+        config = JsonSerializer.Deserialize(JsonSerializer.Serialize(config, settingsType), settingsType)!;
+        if ((bool)obstacleFlight.GetValue(config)! != enabled || (bool)longFlight.GetValue(config)! != longTrips)
+            throw new InvalidDataException("Obstacle and long-trip flight settings must persist independently.");
+    }
+}
+Console.WriteLine("Obstacle flight default and independent preference round trips passed.");
 
 // Reject partial/wrong-height routes, including corrupt intermediate vertices.
 var complete = plugins[0].GetType("SentinelLeves.Navigation", true)!

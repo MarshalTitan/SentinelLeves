@@ -24,6 +24,8 @@ public sealed class Settings : IPluginConfiguration
 
     public bool Fly { get; set; }
 
+    public bool FlyOverObstacles { get; set; } = true;
+
     public bool ManualCombat { get; set; }
 
     public bool UseBossMod { get; set; }

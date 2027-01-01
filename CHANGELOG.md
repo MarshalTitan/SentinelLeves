@@ -1,4 +1,10 @@
-# Sentinel Leves 0.3.1.6
+# Sentinel Leves 0.3.1.7
+
+- Enemy approaches now use ground detours, including short ranged approaches. Small target movements no longer reset every attempt.
+- Added **Fly over blocked routes** for local and worldwide leves. When ground recovery fails, Leves can mount outside combat, confirm takeoff, fly to a checked landing and dismount before rechecking the objective.
+- Enabled by default in Leves and Hub, independent of long-trip flight. Existing Hub restrictions still apply. Added simulated movement and settings checks. Live terrain verification is pending.
+
+## Sentinel Leves 0.3.1.6
 
 - When a ground route ends short or stalls, Leves checks side routes around the obstruction. It validates both legs with MappingTheRealm and respects Hub recovery limits.
 - Keep the active parchment selected during a detour in Necrologos: Pale Oblation while it remains available. A blocked route now explains how to move clear and resume.

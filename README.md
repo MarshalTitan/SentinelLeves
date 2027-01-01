@@ -32,7 +32,13 @@ For automatic fixed-shop gil purchases, allow configured vendors and a positive 
 
 Add `https://love.puni.sh/ment.json` to the Dalamud custom repositories and enable **[MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) (MTR) 2.0+** from Puni.sh. Leves uses native IPC. Open **Coverage** to check readiness and open settings. Only missing installs show the repository. Disabled and outdated copies show how to enable or update MappingTheRealm in Dalamud. Let the territory mesh finish building. A projected landing or objective still needs a usable path at the right height. Review the journal and resume after a failed route. Stop or pause through Hub or use the local controls.
 
-If a ground approach stops early or stalls, Leves checks nearby ground to either side. It verifies both legs with MappingTheRealm and rejects paths that lead back through the obstruction. During a detour it keeps the current objective while that objective remains available. Recovery uses Hub's movement preferences and allows up to two detours. If the route stays blocked, walk to clear ground while paused and select **Resume**. A blocked page in **Necrologos: Pale Oblation** remains outstanding until collected.
+### Blocked routes
+
+Local and worldwide leves use the same obstacle recovery for supported movement, including enemy approaches, field objectives, gathering nodes, pickups and hand-ins. When a ground route stops short or stalls, Leves checks nearby ground to either side and validates both legs with MappingTheRealm. It tries up to two detours subject to Hub recovery limits. Small changes in an enemy's position no longer cancel each attempt. Leves still checks live attack range.
+
+**Fly over blocked routes** defaults on in **Leves → Settings** and **Hub → Leves → Limits & presets**. It applies even on short trips, independently of **Use flight for long trips**. If ground recovery fails, Leves can use an existing mount, the Hub mount selection or Mount Roulette. It checks character and mesh flight availability, Hub movement preferences and a landing point before takeoff. It waits for actual flight before following a calculated path, verifies touchdown and dismounts before rechecking the objective. A single recovery flight is allowed per approach. Leves will not mount in combat.
+
+If the route remains blocked, check the pause reason, move to clear ground and select **Resume**. A detour or flight never counts as collecting an item or defeating an enemy. Unsupported objectives and manual steps still require your input.
 
 Worldwide travel checks attunement, current gil and your saved maximum fare before casting a teleport. Lifestream still handles the specific city transfers. Leves retains objective-specific NPC, enemy and object checks before interaction. It never uses an unconstrained cross-zone route to bypass those checks. Supervise first runs, particularly landings, city travel and objective handoffs.
 
@@ -50,7 +56,7 @@ Open **Run → Efficiency** in the worldwide browser. Use **Compare A** and **Co
 
 This repository contains both the local battle host and the worldwide extension. Open [SentinelLeves.slnx](SentinelLeves.slnx) with the .NET 10.0.405 SDK or run `python build.py` from a clean checkout on Windows x64 with Python 3.12 and the exact SDK in `global.json`. The build downloads the reviewed Dalamud API 15 archive and Core packages, verifies their SHA-256 digests and builds both projects. No game installation, private repository, old plugin binary or reference implementation is needed for compilation. The test step then downloads the original public 0.2.0.0 ZIP as a comparison fixture.
 
-Run `dotnet run --project checks/NavigationChecks -c Release` for a simulated navigation test without Dalamud. In the game, check both sides of a blocked approach in Necrologos, confirm the page counter advances only after interaction, and check Pause, Resume and manual takeover during an approach.
+Run `dotnet run --project checks/NavigationChecks -c Release` for a simulated navigation test without Dalamud. In game, check a moving enemy, a parchment and a gathering node. Verify both side routes, short-distance takeoff, touchdown, dismount, disabled flight, manual takeover and Pause/Resume. Confirm that only an actual interaction advances the objective.
 
 The tested ZIP is `.bin/SentinelLeves.zip`. Its source stamp comes from the current clean Git checkout. Compare independent builds with `Get-FileHash .bin/SentinelLeves.zip`. Publication requires two matching clean builds, all tests, and a main branch push with the explicit release marker. It creates a new immutable tag, downloads the ZIP anonymously and advances the existing public manifest.
 

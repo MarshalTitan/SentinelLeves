@@ -69,6 +69,7 @@ public sealed class Plugin : IDalamudPlugin, IDisposable
         };
         LeveCatalog catalog = new LeveCatalog(data.GameData, language);
         client = new GameClient(plugin, state, condition, playerState, objects, target, gui, catalog);
+        client.ConfigureObstacleFlight(config);
         workflow = new Workflow(client, TimeProvider.System);
         signals = new SentinelSignals(plugin, SignalSource.Leves);
         window = new LevesWindow(config, catalog, client, workflow, Start, Stop, delegate

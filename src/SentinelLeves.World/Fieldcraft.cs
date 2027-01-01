@@ -364,12 +364,13 @@ internal static class Fieldcraft
                     skipped[point] = now + ((integrity == 0) ? 6000 : 15000);
                     target = (point = (integrity = 0u));
                 }
-                IGameObject gameObject2 = objects.Where((IGameObject x) => x.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint && x.IsTargetable && x.Address != 0 && allowed.TryGetValue(x.BaseId, out var ids) && ids.Any(Needed) && skipped.GetValueOrDefault(x.BaseId) <= now).MinBy((IGameObject x) => Vector3.DistanceSquared(x.Position, player.Position));
+                IGameObject gameObject2 = objects.Where((IGameObject x) => x.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.GatheringPoint && x.IsTargetable && x.Address != 0 && allowed.TryGetValue(x.BaseId, out var ids) && ids.Any(Needed) && skipped.GetValueOrDefault(x.BaseId) <= now).MinBy(x => client.DetouringTo(x.Position) ? -1f : Vector3.DistanceSquared(x.Position, player.Position));
                 if (gameObject2 == null)
                 {
                     uint num4 = (from id in allowed.Keys
                         where skipped.GetValueOrDefault(id) <= now && allowed[id].Any(Needed) && locations.ContainsKey((client.Territory, id))
-                        orderby Vector3.DistanceSquared(player.Position, locations[(client.Territory, id)])
+                        orderby client.DetouringTo(locations[(client.Territory, id)]) descending,
+                                Vector3.DistanceSquared(player.Position, locations[(client.Territory, id)])
                         select id).FirstOrDefault();
                     if (num4 == 0)
                     {
@@ -378,7 +379,7 @@ internal static class Fieldcraft
                         return true;
                     }
                     Vector3 vector = locations[(client.Territory, num4)];
-                    if (Vector3.DistanceSquared(player.Position, vector) < 144f)
+                    if (!client.DetouringTo(vector) && Vector3.DistanceSquared(player.Position, vector) < 144f)
                     {
                         skipped[num4] = now + 12000;
                         return true;
@@ -387,7 +388,7 @@ internal static class Fieldcraft
                     {
                         skipped[num4] = now + 12000;
                     }
-                    status = "Searching the leve's gathering route.";
+                    status = client.nav.RoutingAroundObstacle ? client.Detail : "Searching the leve's gathering route.";
                     return true;
                 }
                 switch (client.Approach(new RoutePoint(client.Territory, 0u, gameObject2.Position), fly, 2.4f))
@@ -408,7 +409,7 @@ internal static class Fieldcraft
                     }
                     goto default;
                 default:
-                    status = "Approaching a marked gathering point.";
+                    status = client.nav.RoutingAroundObstacle ? client.Detail : "Approaching a marked gathering point.";
                     return true;
                 }
             }
