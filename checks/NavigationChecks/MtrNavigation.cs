@@ -61,12 +61,16 @@ internal sealed class MovementPreferences
     public bool Enabled { get; set; } = true;
     public bool PathRecovery { get; set; } = true;
     public bool StuckRecovery { get; set; } = true;
+    public bool FlyOverObstacles { get; set; } = true;
     public bool PreferFlight { get; set; } = true;
 }
 
 internal sealed class MtrPreferences
 {
     public bool AutomaticRecovery { get; set; } = true;
+    public bool? LandAndDismount { get; set; }
+    public bool? UseMountRoulette { get; set; }
+    public uint? MountId { get; set; }
     public bool? UseFlight { get; set; }
     public bool? UseMount { get; set; }
     public int MaxRetries { get; set; } = 2;

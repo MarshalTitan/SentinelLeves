@@ -48,7 +48,9 @@ internal sealed partial class Navigation
         if (actor.InCombat) return "Cannot mount in combat.";
         if (!actor.Safe) return "Cannot mount here.";
         if (!actor.CanFly || !Provider.CanFly) return "Flight is unavailable here.";
-        if (travel.UseFlight == false || travel.UseMount == false || (policy.Enabled && !policy.PreferFlight) ||
+        if (!policy.FlyOverObstacles || travel.LandAndDismount == false ||
+            (!actor.Mounted && travel.UseMountRoulette == false && travel.MountId is not > 0) ||
+            travel.UseFlight == false || travel.UseMount == false || (policy.Enabled && !policy.PreferFlight) ||
             !TravelPolicy.CanReplay(policy, travel, true, true, 0))
             return "Hub movement settings prevent flight recovery.";
         return null;

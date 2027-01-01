@@ -120,7 +120,8 @@ internal static class FlightChecks
             "new enemy cancels the old ground detour");
 
         foreach (var reason in new[] { "disabled", "locked", "combat", "unsafe", "mesh", "landing",
-            "mount policy", "flight policy", "ground preference", "recovery off", "no retries" })
+            "mount policy", "flight policy", "ground preference", "recovery off", "no retries",
+            "Hub veto", "Hub veto without optimization", "no dismount", "no mount selected" })
         {
             var p = new Pilot();
             var mtr = p.Run.Mtr;
@@ -132,6 +133,13 @@ internal static class FlightChecks
                 case "unsafe": p.State = p.State with { Safe = false }; break;
                 case "mesh": mtr.CanFly = false; break;
                 case "landing": mtr.FindLanding = _ => null; break;
+                case "Hub veto": mtr.Optimization.FlyOverObstacles = false; break;
+                case "Hub veto without optimization":
+                    mtr.Optimization.Enabled = false;
+                    mtr.Optimization.FlyOverObstacles = false;
+                    break;
+                case "no dismount": mtr.TravelPreferences.LandAndDismount = false; break;
+                case "no mount selected": mtr.TravelPreferences.UseMountRoulette = false; break;
                 case "mount policy": mtr.TravelPreferences.UseMount = false; break;
                 case "flight policy": mtr.TravelPreferences.UseFlight = false; break;
                 case "ground preference": mtr.Optimization.PreferFlight = false; break;

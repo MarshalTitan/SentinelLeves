@@ -34,6 +34,8 @@ Add `https://love.puni.sh/ment.json` to the Dalamud custom repositories and enab
 
 ### Blocked routes
 
+Hub’s global or per-plugin **Fly over blocked routes** setting can also prevent flight. Both Leves and Hub must allow it. If automatic dismount is disabled, or Mount Roulette is off without a selected mount while on foot, Leves will keep to ground recovery.
+
 Local and worldwide leves use the same obstacle recovery for supported movement, including enemy approaches, field objectives, gathering nodes, pickups and hand-ins. When a ground route stops short or stalls, Leves checks nearby ground to either side and validates both legs with MappingTheRealm. It tries up to two detours subject to Hub recovery limits. Small changes in an enemy's position no longer cancel each attempt. Leves still checks live attack range.
 
 **Fly over blocked routes** defaults on in **Leves → Settings** and **Hub → Leves → Limits & presets**. It applies even on short trips, independently of **Use flight for long trips**. If ground recovery fails, Leves can use an existing mount, the Hub mount selection or Mount Roulette. It checks character and mesh flight availability, Hub movement preferences and a landing point before takeoff. It waits for actual flight before following a calculated path, verifies touchdown and dismounts before rechecking the objective. A single recovery flight is allowed per approach. Leves will not mount in combat.

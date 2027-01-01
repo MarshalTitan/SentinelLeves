@@ -1,4 +1,8 @@
-# Sentinel Leves 0.3.1.7
+# Sentinel Leves 0.3.1.8
+
+- Apply Hub’s shared flight recovery, mount and dismount restrictions alongside existing Leves settings. Ground detours and objective checks stay in Leves so a blocked approach triggers only one recovery sequence.
+
+## Sentinel Leves 0.3.1.7
 
 - Enemy approaches now use ground detours, including short ranged approaches. Small target movements no longer reset every attempt.
 - Added **Fly over blocked routes** for local and worldwide leves. When ground recovery fails, Leves can mount outside combat, confirm takeoff, fly to a checked landing and dismount before rechecking the objective.
