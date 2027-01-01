@@ -948,7 +948,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                         FieldDecisions.InShotRange(ranged, enemy.Position, enemy.HitboxRadius, noDamageMs) &&
                         Vector3.DistanceSquared(player.Position, ranged) > 1f)
                     {
-                        var step = nav.Move(player.Position, ranged, flight: false);
+                        var step = nav.Move(player.Position, ranged, flight: false, allowDetour: false);
                         if (nav.LastFailureWasPath) useDirectApproach = true;
                         return MoveResult(step);
                     }
@@ -958,7 +958,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
                 if (vector3.HasValue)
                 {
                     Vector3 valueOrDefault2 = vector3.GetValueOrDefault();
-                    return MoveResult(nav.Move(player.Position, valueOrDefault2, flight: false));
+                    return MoveResult(nav.Move(player.Position, valueOrDefault2, flight: false, allowDetour: false));
                 }
             }
             return Wait("Finding a reachable approach to the enemy.");
@@ -1139,7 +1139,7 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         }
         if (list.Count != 0)
         {
-            return new RoutePoint(Territory, 0u, list.MinBy((Vector3 p) => Vector3.DistanceSquared(from, p)));
+            return new RoutePoint(Territory, 0u, list.MinBy(p => DetouringTo(p) ? -1f : Vector3.DistanceSquared(from, p)));
         }
         return null;
     }
@@ -2065,13 +2065,19 @@ public sealed class GameClient(IDalamudPluginInterface plugin, IClientState stat
         return Math.Max(ptr->GetInventoryItemCount(id, isHq: false, checkEquipped: true, checkArmory: true, 0), ptr->GetItemCountInContainer(id, InventoryType.KeyItems, isHq: false, 0));
     }
 
+    // Moving sideways can temporarily make a different parchment look closer.
+    // Prefer the original only while it is still an eligible live candidate.
+    private bool DetouringTo(Vector3 position) =>
+        nav.RoutingAroundObstacle && travelingTo is { NpcId: 0 } point &&
+        point.Territory == Territory && point.Position == position;
+
     private IGameObject? FindObjective(FieldObjective objective, Vector3 from)
     {
         long now = Environment.TickCount64;
         return objects.Where((IGameObject obj) => obj.Address != 0 && (obj.IsTargetable || objective.StandOn) && obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventObj && obj.BaseId == objective.ObjectId && Navigation.Valid(obj.Position) && !visitedSpots.Any((Vector3 v) => Vector3.DistanceSquared(v, obj.Position) < (objective.StandOn ? 4f : 0.25f)) && (!objectiveCooldowns.TryGetValue(obj.GameObjectId, out var value) || now >= value)).MinBy(delegate(IGameObject obj)
         {
-            PrimeLocation? primeLocation = prime;
-            return (primeLocation == null || !primeLocation.Matches(obj.GameObjectId, obj.Position)) ? Vector3.DistanceSquared(obj.Position, from) : (-1f);
+            if (prime?.Matches(obj.GameObjectId, obj.Position) == true) return -2f;
+            return DetouringTo(obj.Position) ? -1f : Vector3.DistanceSquared(obj.Position, from);
         });
     }
 

@@ -137,6 +137,7 @@ public static partial class World
 
     private static MtrNavigation NavigationService => client.nav.Provider;
     private static string? controlRequest;
+    private static string? pathPauseReason;
 
     private static void ReleaseLease()
     {
@@ -1056,7 +1057,7 @@ public static partial class World
         objects = list;
         icons = new GameIcons(texture, data);
         lease = new SentinelActivityLease("SentinelLeves");
-        controlRequest = null;
+        controlRequest = pathPauseReason = null;
         NavigationService.OnControl = command =>
         {
             // Manual origin is local to this synchronous notification. A real control
@@ -1064,7 +1065,11 @@ public static partial class World
             if (command == "pause" && NavigationService.HandlingManualOverride)
                 controlRequest ??= "movement";
             else if (controlRequest is not ("stop" or "cancel"))
+            {
+                // Defer releases the route before Hold consumes this notification.
+                pathPauseReason = command == "pause" && client.nav.LastFailureWasPath ? client.nav.Detail : null;
                 controlRequest = command;
+            }
         };
         loaded = true;
         ConnectHub();
@@ -1377,7 +1382,7 @@ public static partial class World
 
     public static void Cancel()
     {
-        controlRequest = null;
+        controlRequest = pathPauseReason = null;
         requestedStart="";
         if(state.Armed){state.Armed=false; Persist();}
         if (loaded)
@@ -1529,6 +1534,8 @@ public static partial class World
             if (controlRequest is { } command)
             {
                 controlRequest = null;
+                var reason = pathPauseReason;
+                pathPauseReason = null;
                 if (state.Active || native.Running)
                 {
                     switch (command)
@@ -1550,7 +1557,8 @@ public static partial class World
                             Pause("Movement interrupted navigation. Select Resume to continue.");
                             return true;
                         case "pause":
-                            if (client.nav.LastFailureWasPath) Pause(client.nav.Detail);
+                            if (reason != null) Pause(reason);
+                            else if (client.nav.LastFailureWasPath) Pause(client.nav.Detail);
                             else if (NavigationService.Error.Length != 0) Pause("MappingTheRealm · " + NavigationService.Error);
                             else Control("Pause");
                             return true;

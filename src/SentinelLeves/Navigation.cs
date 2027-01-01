@@ -9,11 +9,17 @@ namespace SentinelLeves;
 
 // One caller for local and worldwide routes. A projected point is only a
 // candidate. Require a complete path to its elevation before taking control.
-internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
+internal sealed class Navigation(MtrNavigation provider, Func<uint> territory, Func<long>? clock = null)
 {
     private Task<List<Vector3>>? query;
     private CancellationTokenSource? cancellation;
+    private long Now => clock?.Invoke() ?? Environment.TickCount64;
     private Vector3? lastWaypoint;
+    private List<Vector3>? groundPath;
+    private GroundDetour? detour;
+    private long searchStarted;
+    private int detoursSent;
+    internal bool RoutingAroundObstacle => detour != null;
     private Vector3 destination;
     private Vector3 progressPosition;
     private long lastProgress;
@@ -35,7 +41,10 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
             Reset();
         }
         if (query != null && !Ready())
+        {
             DisposeQuery();
+            detour = null;
+        }
     }
 
     public bool Ready() => provider.IsReady && !provider.Blocked;
@@ -43,7 +52,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
     public Vector3? Project(Vector3 near, float searchRadius, float height)
         => provider.NearestReachable(near, searchRadius, height);
 
-    public Step Move(Vector3 from, Vector3 to, bool flight)
+    public Step Move(Vector3 from, Vector3 to, bool flight, bool allowDetour = true)
     {
         LastFailureWasPath = false;
         if (!Valid(from) || !Valid(to))
@@ -55,24 +64,26 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
             destination = to;
             currentFlight = flight;
         }
-        var now = Environment.TickCount64;
+        var now = Now;
+        if (!allowDetour && detour != null) Reset();
         if (lastWaypoint.HasValue)
         {
             if (!provider.Owns)
             {
-                lastWaypoint = null;
-                return Failed("Route stopped before the required arrival.");
+                return Interrupted(from, to, allowDetour, "Route stopped short.");
             }
-            if (Vector3.DistanceSquared(from, progressPosition) >= 0.36f)
+            if (flight ? Vector3.DistanceSquared(from, progressPosition) >= 0.36f :
+                Horizontal(from, progressPosition) >= 0.6f)
             {
                 progressPosition = from;
                 lastProgress = now;
             }
             if (now - lastProgress < 9000)
-                return Wait(flight ? "Following the flight path." : "Following the ground path.");
-            Stop();
+                return Wait(detour != null ? "Following a ground detour." :
+                    flight ? "Following the flight path." : "Following the ground path.");
             provider.Report("MovementStalled");
-            return Failed("Movement stalled.");
+            provider.Stop();
+            return Interrupted(from, to, allowDetour, "Movement stalled.");
         }
         if (failures >= 3)
         {
@@ -80,6 +91,8 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
             return Step.Blocked;
         }
         if (now < retryAt) return Step.Waiting;
+        if (detour != null)
+            return PlanDetour(detour, from, to, now);
         if (query == null)
         {
             if (provider.Busy) return Wait("Waiting for other movement to finish.");
@@ -93,6 +106,75 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
         if (!CompletePath(path, to))
             return Failed("MappingTheRealm found no usable route to this elevation.");
         return StartPath(from, path!, flight);
+    }
+
+    // Follow can end early with a fault, long before our local stall timer.
+    // Replan from the current position, never replay the failed waypoint list.
+    private Step Interrupted(Vector3 from, Vector3 to, bool allowDetour, string reason)
+    {
+        lastWaypoint = null;
+        var path = groundPath;
+        groundPath = null;
+        if (!allowDetour || currentFlight || path == null || Horizontal(from, to) < 5f)
+        {
+            detour = null;
+            return Failed(reason);
+        }
+        if (failures >= 2 || !CanDetour()) return GroundBlocked();
+        if (detour == null || !detour.Near(from)) detour = new GroundDetour(from, to, path);
+        searchStarted = Now;
+        provider.Report("GroundDetourSearch");
+        return Failed(reason + " Checking a route around the obstruction.");
+    }
+
+    // Apply Hub's recovery limits to fresh ground calculations. Follow itself
+    // stays non-replayable and retains Core's normal ownership checks.
+    private bool CanDetour() => TravelPolicy.CanReplay(provider.Optimization, provider.TravelPreferences,
+        replayable: true, stalled: true, retries: detoursSent);
+
+    private Step PlanDetour(GroundDetour search, Vector3 from, Vector3 to, long now)
+    {
+        if (!CanDetour() || !search.Near(from) || now - searchStarted > 18000)
+            return GroundBlocked();
+        if (provider.Busy) return Wait("Waiting for other movement to finish.");
+        if (query == null)
+        {
+            if (search.Exhausted) return GroundBlocked();
+            if (search.TrySide(provider, from))
+            {
+                cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+                query = provider.Calculate(from, search.Via, false, cancellation.Token);
+            }
+            return Wait("Checking a side route around the obstruction.");
+        }
+        if (!query.IsCompleted && cancellation?.IsCancellationRequested != true) return Step.Waiting;
+        var leg = query.IsCompletedSuccessfully && cancellation?.IsCancellationRequested == false ? query.Result : null;
+        DisposeQuery();
+        if (!search.Returning)
+        {
+            if (search.AcceptOutward(from, leg))
+            {
+                // Both IPC calls start on the framework thread, on separate ticks.
+                cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+                query = provider.Calculate(search.Via, to, false, cancellation.Token);
+            }
+            return Wait("Checking the path back to the objective.");
+        }
+        var path = search.Join(leg, to);
+        if (path == null) return Wait("Trying another way around the obstruction.");
+        return StartPath(from, path, false);
+    }
+
+    private Step GroundBlocked()
+    {
+        DisposeQuery();
+        detour = null;
+        failures = 3;
+        LastFailureWasPath = true;
+        Detail = "Ground route blocked. Move around the obstacle, then select Resume.";
+        provider.Report("GroundRouteBlocked");
+        provider.Pause();
+        return Step.Blocked;
     }
 
     internal static bool CompletePath(List<Vector3>? path, Vector3 to)
@@ -109,7 +191,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
                 return Block("MappingTheRealm could not confirm a safe landing.");
             return StartPath(from, [target], true);
         }
-        if (Environment.TickCount64 - lastProgress > 9000)
+        if (Now - lastProgress > 9000)
         {
             Stop();
             provider.Report("LandingFailed");
@@ -122,6 +204,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
     {
         Stop();
         failures = 0;
+        detoursSent = 0;
         retryAt = 0;
         LastFailureWasPath = false;
     }
@@ -130,6 +213,8 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
     {
         DisposeQuery();
         lastWaypoint = null;
+        groundPath = null;
+        detour = null;
         if (provider.Owns) provider.Stop();
     }
 
@@ -138,8 +223,15 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
         if (!provider.Follow(path, flight))
             return provider.Blocked || provider.Busy ? Wait(provider.Status) : Failed("MappingTheRealm declined the route.");
         progressPosition = from;
-        lastProgress = Environment.TickCount64;
+        lastProgress = Now;
         lastWaypoint = path[^1];
+        groundPath = flight ? null : path;
+        if (detour != null)
+        {
+            detoursSent++;
+            Detail = "Following a ground detour.";
+            provider.Report("GroundDetourStarted");
+        }
         return Step.Waiting;
     }
 
@@ -159,7 +251,7 @@ internal sealed class Navigation(MtrNavigation provider, Func<uint> territory)
     {
         LastFailureWasPath = true;
         Detail = $"{reason} Attempt {++failures} of 3.";
-        retryAt = Environment.TickCount64 + 750 * failures;
+        retryAt = Now + 750 * failures;
         if (failures < 3) return Step.Waiting;
         provider.Report("PathFailed");
         if (!currentFlight) provider.Pause();

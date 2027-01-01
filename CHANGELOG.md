@@ -1,4 +1,10 @@
-# Sentinel Leves 0.3.1.5
+# Sentinel Leves 0.3.1.6
+
+- When a ground route ends short or stalls, Leves checks side routes around the obstruction. It validates both legs with MappingTheRealm and respects Hub recovery limits.
+- Keep the active parchment selected during a detour in Necrologos: Pale Oblation while it remains available. A blocked route now explains how to move clear and resume.
+- Added simulated navigation checks. Live terrain verification is pending.
+
+## Sentinel Leves 0.3.1.5
 
 - Fixed a pause during local battle objectives such as Don't Forget to Cry. Movement input gives you control, then Leves checks the journal and resumes from your current position after a quiet second.
 - Added Pause and Resume beside Stop in local battle batches. Deliberate pauses and route errors stay paused until reviewed. The run screen shows the reason.
